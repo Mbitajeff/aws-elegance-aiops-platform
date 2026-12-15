@@ -2,77 +2,91 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from pathlib import Path
+from typing import Annotated, Any
 
-from fastapi import HTTPException, Query
-from pydantic import BaseModel
+from fastapi import Depends, HTTPException, Query
+from psycopg_pool import ConnectionPool
+from pydantic import BaseModel, Field
 
-from app.seed import BY_SLUG, COLLECTIONS, PRODUCTS, Product
-from elegance_common import create_app
-from elegance_common.money import format_kes
+from app import repo
+from app.repo import Sort
+from elegance_common.events import Event, require_internal_token
+from elegance_common.service import create_db_app, get_pool
 
-app = create_app("catalog")
-
-
-class ProductOut(BaseModel):
-    slug: str
-    name: str
-    collection: str
-    price_kes: int
-    price_display: str
-    colour: str
-    sizes: list[str]
-    in_stock: bool
+MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
+Pool = Annotated[ConnectionPool, Depends(get_pool)]
 
 
-class ProductDetailOut(ProductOut):
-    stock: dict[str, int]
+class QuoteLine(BaseModel):
+    slug: str = Field(max_length=80)
+    size: str = Field(max_length=20)
+    qty: int = Field(ge=1, le=50)
 
 
-def _out(p: Product) -> ProductOut:
-    return ProductOut(
-        slug=p.slug,
-        name=p.name,
-        collection=p.collection,
-        price_kes=p.price_kes,
-        price_display=format_kes(p.price_kes),
-        colour=p.colour,
-        sizes=p.sizes,
-        in_stock=p.in_stock,
-    )
+class QuoteIn(BaseModel):
+    items: list[QuoteLine] = Field(max_length=50)
 
 
-@app.get("/api/catalog/collections")
-async def collections() -> list[dict[str, str | int]]:
-    return [
-        {"slug": slug, "name": name, "products": sum(p.collection == slug for p in PRODUCTS)}
-        for slug, name in COLLECTIONS.items()
-    ]
+def build_app(pool: ConnectionPool | None = None):
+    app = create_db_app("catalog", MIGRATIONS, pool=pool)
+
+    @app.get("/api/catalog/collections")
+    def collections(pool: Pool) -> list[dict[str, Any]]:
+        return repo.collections(pool)
+
+    @app.get("/api/catalog/facets")
+    def facets(pool: Pool) -> dict[str, Any]:
+        return repo.facets(pool)
+
+    @app.get("/api/catalog/products")
+    def products(
+        pool: Pool,
+        collection: Annotated[str | None, Query(max_length=40)] = None,
+        q: Annotated[str | None, Query(max_length=60)] = None,
+        size: Annotated[str | None, Query(max_length=20)] = None,
+        colour: Annotated[str | None, Query(max_length=40)] = None,
+        min_price: Annotated[int | None, Query(ge=0)] = None,
+        max_price: Annotated[int | None, Query(ge=0)] = None,
+        in_stock_only: bool = False,
+        featured: bool = False,
+        sort: Sort = "featured",
+        limit: Annotated[int, Query(ge=1, le=100)] = 60,
+    ) -> list[dict[str, Any]]:
+        return repo.list_products(
+            pool,
+            collection=collection,
+            q=q.strip() if q else None,
+            size=size,
+            colour=colour,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock_only=in_stock_only,
+            featured_only=featured,
+            sort=sort,
+            limit=limit,
+        )
+
+    @app.get("/api/catalog/products/{slug}")
+    def product(slug: str, pool: Pool) -> dict[str, Any]:
+        p = repo.get_product(pool, slug)
+        if p is None:
+            raise HTTPException(404, "product not found")
+        return p
+
+    @app.post("/internal/quote", dependencies=[Depends(require_internal_token)], include_in_schema=False)
+    def quote(body: QuoteIn, pool: Pool) -> list[dict[str, Any]]:
+        return repo.quote(pool, [i.model_dump() for i in body.items])
+
+    @app.post("/internal/events", dependencies=[Depends(require_internal_token)], include_in_schema=False)
+    def consume(event: dict[str, Any], pool: Pool) -> dict[str, str]:
+        try:
+            ev = Event.from_dict(event)
+        except (KeyError, ValueError, TypeError):
+            return {"result": "malformed"}
+        return {"result": repo.handle_event(pool, ev)}
+
+    return app
 
 
-@app.get("/api/catalog/products", response_model=list[ProductOut])
-async def products(
-    collection: Annotated[str | None, Query(max_length=40)] = None,
-    q: Annotated[str | None, Query(max_length=60)] = None,
-    sort: Literal["featured", "price_asc", "price_desc"] = "featured",
-    in_stock_only: bool = False,
-) -> list[ProductOut]:
-    if collection and collection not in COLLECTIONS:
-        raise HTTPException(404, "unknown collection")
-    items = [p for p in PRODUCTS if not collection or p.collection == collection]
-    if q:
-        needle = q.strip().lower()
-        items = [p for p in items if needle in p.name.lower() or needle in p.colour.lower()]
-    if in_stock_only:
-        items = [p for p in items if p.in_stock]
-    if sort != "featured":
-        items = sorted(items, key=lambda p: p.price_kes, reverse=sort == "price_desc")
-    return [_out(p) for p in items]
-
-
-@app.get("/api/catalog/products/{slug}", response_model=ProductDetailOut)
-async def product(slug: str) -> ProductDetailOut:
-    p = BY_SLUG.get(slug)
-    if p is None:
-        raise HTTPException(404, "product not found")
-    return ProductDetailOut(**_out(p).model_dump(), stock=dict(p.stock))
+app = build_app()

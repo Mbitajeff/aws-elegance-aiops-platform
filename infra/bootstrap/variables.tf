@@ -37,3 +37,15 @@ variable "services" {
   type        = list(string)
   default     = ["web", "catalog", "cart", "orders", "users", "notifications"]
 }
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose main-branch workflows may push images."
+  type        = string
+  default     = "Mbitajeff/aws-elegance-aiops-platform"
+}
+
+variable "create_github_oidc_provider" {
+  description = "false if this AWS account already has the GitHub OIDC provider (an account can only have one)."
+  type        = bool
+  default     = true
+}

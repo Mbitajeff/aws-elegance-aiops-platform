@@ -12,3 +12,8 @@ output "alerts_topic_arn" {
   description = "SNS topic for budget and reminder emails."
   value       = aws_sns_topic.alerts.arn
 }
+
+output "github_ci_role_arn" {
+  description = "Set this as the GitHub repository variable AWS_ROLE_ARN."
+  value       = aws_iam_role.github_ci.arn
+}

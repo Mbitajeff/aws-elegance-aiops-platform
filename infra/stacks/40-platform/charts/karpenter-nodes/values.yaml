@@ -1,0 +1,6 @@
+# Set by infra/stacks/40-platform.
+clusterName: elegance
+nodeRole: elegance-karpenter-node
+zones: []
+cpuLimit: 16
+tags: {}

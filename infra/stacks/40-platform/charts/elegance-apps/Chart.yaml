@@ -1,0 +1,5 @@
+apiVersion: v2
+name: elegance-apps
+description: Argo CD Application for the Elegance shop
+type: application
+version: 0.1.0

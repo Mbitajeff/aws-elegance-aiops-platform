@@ -1,0 +1,5 @@
+# Set by infra/stacks/40-platform.
+project: elegance
+repoURL: https://github.com/OWNER/REPO.git
+revision: main
+path: deploy/k8s/overlays/eks

@@ -7,5 +7,6 @@ resources:
   - catalog
   - cart
   - orders
+  - orders-worker
   - users
   - notifications

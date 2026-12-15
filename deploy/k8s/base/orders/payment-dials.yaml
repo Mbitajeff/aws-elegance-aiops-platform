@@ -1,0 +1,13 @@
+# Mock payment provider dials (ADR 0007). Raise them to rehearse an incident:
+#   kubectl -n elegance patch configmap payment-dials -p '{"data":{"MOCK_PAYMENT_FAILURE_RATE":"0.3"}}'
+#   kubectl -n elegance rollout restart deploy/orders
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-dials
+  labels:
+    app.kubernetes.io/part-of: elegance
+data:
+  MOCK_PAYMENT_LATENCY_MS: "150"
+  MOCK_PAYMENT_FAILURE_RATE: "0.0"
+  MOCK_PAYMENT_TIMEOUT_MS: "3000"

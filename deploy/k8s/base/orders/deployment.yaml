@@ -43,7 +43,13 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: LOG_LEVEL, value: INFO }
+            # Each replica runs pending migrations at start; an advisory lock makes that safe.
+            - { name: MIGRATE_ON_START, value: "true" }
+            - { name: CART_URL, value: http://cart }
+            - { name: CATALOG_URL, value: http://catalog }
           envFrom:
+            # Mock payment dials: change them to rehearse slow or failing payments.
+            - configMapRef: { name: payment-dials }
             - secretRef: { name: orders-secrets }
           readinessProbe:
             httpGet: { path: /readyz, port: http }

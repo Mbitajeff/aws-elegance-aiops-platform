@@ -1,6 +1,6 @@
 # Cluster platform: Karpenter (node autoscaling, Spot first) and the AWS Load
-# Balancer Controller (ALB for the storefront). Argo CD arrives in Phase 3,
-# observability in Phase 4.
+# Balancer Controller (ALB for the storefront). GitOps, secrets and image
+# signature checks are in gitops.tf. Observability arrives in Phase 4.
 
 data "terraform_remote_state" "network" {
   backend = "s3"
@@ -22,13 +22,27 @@ data "terraform_remote_state" "cluster" {
   }
 }
 
+data "terraform_remote_state" "data" {
+  backend = "s3"
+
+  config = {
+    bucket = var.state_bucket
+    key    = "stacks/30-data.tfstate"
+    region = var.region
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
 data "aws_ecrpublic_authorization_token" "token" {
   provider = aws.virginia
 }
 
 locals {
-  network = data.terraform_remote_state.network.outputs
-  cluster = data.terraform_remote_state.cluster.outputs
+  network    = data.terraform_remote_state.network.outputs
+  cluster    = data.terraform_remote_state.cluster.outputs
+  data       = data.terraform_remote_state.data.outputs
+  account_id = data.aws_caller_identity.current.account_id
 
   tags = {
     Project     = var.project

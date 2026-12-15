@@ -44,3 +44,33 @@ variable "karpenter_cpu_limit" {
   type        = number
   default     = 16
 }
+
+variable "external_secrets_chart_version" {
+  description = "External Secrets Operator chart version."
+  type        = string
+  default     = "2.15.0"
+}
+
+variable "kyverno_chart_version" {
+  description = "Kyverno chart version (Kyverno 1.19)."
+  type        = string
+  default     = "3.9.2"
+}
+
+variable "argocd_chart_version" {
+  description = "Argo CD chart version (Argo CD 3.6)."
+  type        = string
+  default     = "10.20.12"
+}
+
+variable "github_repository" {
+  description = "Repository Argo CD deploys from, and whose CI identity signs the images."
+  type        = string
+  default     = "Mbitajeff/aws-elegance-aiops-platform"
+}
+
+variable "gitops_revision" {
+  description = "Branch Argo CD follows."
+  type        = string
+  default     = "main"
+}

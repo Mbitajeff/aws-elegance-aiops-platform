@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+# Terraform (Phase 2)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.terraform.lock.hcl.bak
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Local kind secrets (scripts/local-secrets.sh)
+deploy/k8s/overlays/local/secrets/

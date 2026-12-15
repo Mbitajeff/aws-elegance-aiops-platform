@@ -1,0 +1,4 @@
+# Keep LF endings so shell scripts and the Makefile work in WSL even when the
+# repo is cloned on Windows.
+* text=auto eol=lf
+*.png binary

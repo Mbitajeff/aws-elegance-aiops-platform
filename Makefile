@@ -8,8 +8,13 @@ CLUSTER       := elegance
 TAG           ?= dev
 PY            ?= python3
 K8S_VERSION   ?= 1.34.0
+TF            ?= terraform
+TF_DIRS       := infra/bootstrap $(dir $(wildcard infra/stacks/*/main.tf))
+export TF
 
 .DEFAULT_GOAL := help
+
+.PHONY: bootstrap up down plan leftovers kubeconfig tf-fmt tf-check
 .PHONY: help setup web-setup web-check web-dev e2e lint fmt test validate secrets build kind-up kind-down load deploy status smoke port-forward clean
 
 help: ## Show this help
@@ -79,5 +84,32 @@ e2e: ## Shop end to end through the storefront's APIs: browse, bag, checkout, ev
 port-forward: ## Expose the storefront on http://localhost:8080 (Ctrl+C to stop)
 	kubectl -n elegance port-forward svc/web 8080:80
 
+# --- AWS (Phase 2). Needs aws CLI v2, terraform (or TF=tofu), kubectl. See docs/aws-setup.md.
+
+bootstrap: ## One-time AWS setup: state bucket, ECR, alerts, budget (ALERT_EMAIL=you@x.com [BUDGET_USD=25])
+	./scripts/infra.sh bootstrap
+
+plan: ## Show what `make up` would change in af-south-1
+	./scripts/infra.sh plan
+
+up: ## Build the platform on AWS in af-south-1 (network, EKS, RDS, Karpenter); about 20 minutes
+	./scripts/infra.sh up
+
+down: ## Destroy the platform and check nothing is left billing
+	./scripts/infra.sh down
+
+leftovers: ## List anything Elegance still has running in af-south-1
+	./scripts/infra.sh leftovers
+
+kubeconfig: ## Point kubectl at the EKS cluster
+	./scripts/infra.sh kubeconfig
+
+tf-fmt: ## Format all Terraform
+	$(TF) fmt -recursive infra
+
+tf-check: ## Check Terraform formatting and validate every stack (no AWS access needed)
+	$(TF) fmt -check -recursive infra
+	@set -e; for d in $(TF_DIRS); do echo "== $$d"; (cd $$d && $(TF) init -backend=false -input=false >/dev/null && $(TF) validate); done
+
 clean: ## Remove caches
-	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name '*.egg-info' \) -prune -exec rm -rf {} +
+	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name '*.egg-info' -o -name .terraform \) -prune -exec rm -rf {} +

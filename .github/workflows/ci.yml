@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Run by hand on main to publish all six images (first release, or a rebuild).
+  workflow_dispatch:
 
 # Least privilege by default; jobs ask for more only if they need it.
 permissions:
@@ -11,7 +13,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main halfway through publishing images.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PYTHON_VERSION: "3.12"
@@ -22,6 +25,7 @@ env:
   TERRAFORM_VERSION: "1.17.3"
   TFLINT_VERSION: "v0.66.0"
   TRIVY_IMAGE: "aquasec/trivy:0.76.2"
+  AWS_REGION: af-south-1
 
 jobs:
   python:
@@ -117,16 +121,20 @@ jobs:
             echo "== $d"
             tflint --chdir="$d" --config="$PWD/infra/.tflint.hcl"
           done
-      - name: Security scan of the Terraform (report only in Phase 2)
+      # Fails on any HIGH or CRITICAL finding that is not explained in
+      # infra/.trivyignore. Downloaded modules (.terraform) are not our code.
+      - name: Security scan of the Terraform
         run: |
           docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" config \
-            --severity HIGH,CRITICAL --exit-code 0 infra
+            --severity HIGH,CRITICAL --exit-code 1 \
+            --skip-dirs '**/.terraform' --ignorefile infra/.trivyignore infra
 
   changes:
     name: detect changed services
     runs-on: ubuntu-latest
     outputs:
-      services: ${{ steps.filter.outputs.changes }}
+      # A manual run publishes every service; otherwise only what changed.
+      services: ${{ github.event_name == 'workflow_dispatch' && '["web","catalog","cart","orders","users","notifications"]' || steps.filter.outputs.changes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +156,13 @@ jobs:
     needs: [python, web, changes]
     if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC: sign in to AWS and sign images, no stored keys
+    env:
+      # Publish only from main, and only once the AWS role exists (make bootstrap
+      # + the AWS_ROLE_ARN repository variable). Until then CI builds and scans.
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -170,7 +185,83 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
             elegance/${{ matrix.service }}:${{ github.sha }}
-      # Phase 3: push to ECR via GitHub OIDC, generate SBOM, cosign sign, open tag-bump PR.
+      - name: Sign in to AWS (OIDC)
+        if: env.PUBLISH == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Log in to ECR
+        if: env.PUBLISH == 'true'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Install cosign
+        if: env.PUBLISH == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Push, sign, attach SBOM
+        if: env.PUBLISH == 'true'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          SERVICE: ${{ matrix.service }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          repo="$REGISTRY/elegance/$SERVICE"
+          # Tags are immutable in ECR: a re-run for the same commit reuses the image.
+          if aws ecr describe-images --repository-name "elegance/$SERVICE" --image-ids imageTag="$SHA" >/dev/null 2>&1; then
+            echo "elegance/$SERVICE:$SHA is already in ECR"
+          else
+            docker tag "elegance/$SERVICE:$SHA" "$repo:$SHA"
+            docker push "$repo:$SHA"
+          fi
+          digest=$(aws ecr describe-images --repository-name "elegance/$SERVICE" --image-ids imageTag="$SHA" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          ref="$repo@$digest"
+          # Keyless signature: tied to this workflow on main (Kyverno checks exactly that).
+          cosign sign --yes "$ref"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" "$TRIVY_IMAGE" image \
+            --format spdx-json --output /out/sbom.spdx.json --no-progress "elegance/$SERVICE:$SHA"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$ref"
+          echo "published $ref" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-pr:
+    name: open deploy pull request
+    needs: [changes, image]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != '' && needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # GitOps: CI never touches the cluster. It proposes the new image tags;
+      # merging the pull request is the deployment, and Argo CD applies it.
+      - name: Point the EKS overlay at the new images
+        env:
+          SERVICES: ${{ needs.changes.outputs.services }}
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          account=$(echo "$ROLE_ARN" | cut -d: -f5)
+          export REGISTRY="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          file=deploy/k8s/overlays/eks/kustomization.yaml
+          for s in $(echo "$SERVICES" | jq -r '.[]'); do
+            export S="$s"
+            yq -i '(.images[] | select(.name == "elegance/" + strenv(S))) |= (.newName = strenv(REGISTRY) + "/elegance/" + strenv(S) | .newTag = strenv(SHA))' "$file"
+          done
+          if git diff --quiet; then echo "nothing to deploy"; exit 0; fi
+          short=${SHA::7}
+          branch="deploy/$short"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "deploy: $(echo "$SERVICES" | jq -r 'join(", ")') at $short"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "deploy: $(echo "$SERVICES" | jq -r 'join(", ")') at $short" \
+            --body "Images built, scanned, signed (cosign keyless) and pushed to ECR in $AWS_REGION from commit $SHA. Merge to deploy: Argo CD syncs the EKS overlay."
 
   e2e:
     name: e2e on kind (3 zones)

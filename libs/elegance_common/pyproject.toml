@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elegance-common"
+version = "0.2.0"
+description = "Shared building blocks for Elegance services: logging, MSISDN and PII handling, Postgres, outbox/inbox events."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "psycopg[binary]>=3.2",
+  "psycopg-pool>=3.2",
+  "cryptography>=43",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+elegance_common = ["sql/*.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

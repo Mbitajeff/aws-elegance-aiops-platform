@@ -7,3 +7,6 @@
 docs
 deploy
 infra
+**/node_modules
+**/.next
+**/*.tsbuildinfo

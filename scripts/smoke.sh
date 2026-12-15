@@ -20,3 +20,8 @@ check cart "/api/cart/_meta/limits"
 check orders "/api/orders/_meta/state-machine"
 check users "/version"
 check notifications "/version"
+
+# orders-worker has no HTTP port; check that its replicas are up.
+ready=$(kubectl -n "$ns" get deploy orders-worker -o jsonpath='{.status.readyReplicas}')
+[[ ${ready:-0} -ge 1 ]] || { echo "FAIL orders-worker has no ready replicas"; exit 1; }
+echo "OK   orders-worker ($ready ready)"

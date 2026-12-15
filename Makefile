@@ -14,7 +14,7 @@ export TF
 
 .DEFAULT_GOAL := help
 
-.PHONY: bootstrap up down plan leftovers kubeconfig tf-fmt tf-check
+.PHONY: bootstrap up edge down plan leftovers kubeconfig argocd tf-fmt tf-check
 .PHONY: help setup web-setup web-check web-dev e2e lint fmt test validate secrets build kind-up kind-down load deploy status smoke port-forward clean
 
 help: ## Show this help
@@ -48,8 +48,12 @@ test: ## Run every test suite (Postgres tests need TEST_DATABASE_URL or a local 
 secrets: ## Generate random local secrets for the kind overlay (git-ignored)
 	./scripts/local-secrets.sh
 
-validate: secrets ## Render Kustomize overlays and validate against the Kubernetes schema
+CRD_SCHEMAS   := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+validate: secrets ## Render the local and EKS overlays and validate them against the Kubernetes schema
 	kustomize build deploy/k8s/overlays/local | kubeconform -strict -summary -kubernetes-version $(K8S_VERSION)
+	kustomize build deploy/k8s/overlays/eks | kubeconform -strict -summary -kubernetes-version $(K8S_VERSION) \
+	  -schema-location default -schema-location '$(CRD_SCHEMAS)' -ignore-missing-schemas
 
 build: ## Build all service images (TAG=dev)
 	docker build -f docker/web.Dockerfile --build-arg VERSION=$(TAG) -t elegance/web:$(TAG) .
@@ -92,11 +96,17 @@ bootstrap: ## One-time AWS setup: state bucket, ECR, alerts, budget (ALERT_EMAIL
 plan: ## Show what `make up` would change in af-south-1
 	./scripts/infra.sh plan
 
-up: ## Build the platform on AWS in af-south-1 (network, EKS, RDS, Karpenter); about 20 minutes
+up: ## Build the platform on AWS in af-south-1 (network, EKS, RDS, platform, Argo CD); about 25 minutes
 	./scripts/infra.sh up
 
 down: ## Destroy the platform and check nothing is left billing
 	./scripts/infra.sh down
+
+edge: ## Put CloudFront + WAF in front of the storefront (after Argo CD has deployed it)
+	./scripts/infra.sh edge
+
+argocd: ## Open the Argo CD UI on http://localhost:8081 (prints the admin password)
+	./scripts/infra.sh argocd
 
 leftovers: ## List anything Elegance still has running in af-south-1
 	./scripts/infra.sh leftovers

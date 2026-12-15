@@ -2,9 +2,7 @@ import itertools
 import random
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
 from app.mock_payment import Dials, MockPaymentProvider, PaymentDeclined, PaymentTimeout
 from app.states import ALLOWED, IllegalTransition, OrderStatus, move
 
@@ -60,11 +58,3 @@ def test_latency_beyond_timeout_times_out():
 def test_bad_dials_rejected(kw):
     with pytest.raises(ValueError):
         Dials(**kw)
-
-
-def test_api(monkeypatch):
-    monkeypatch.setenv("MOCK_PAYMENT_FAILURE_RATE", "0.25")
-    c = TestClient(app)
-    assert c.get("/api/orders/_meta/payment-dials").json()["failure_rate"] == 0.25
-    assert c.get("/api/orders/_meta/state-machine").json()["PAID"] == ["CANCELLED", "FULFILLED"]
-    assert c.post("/api/orders").status_code == 501

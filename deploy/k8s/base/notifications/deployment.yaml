@@ -43,6 +43,8 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: LOG_LEVEL, value: INFO }
+          envFrom:
+            - secretRef: { name: notifications-secrets }
           readinessProbe:
             httpGet: { path: /readyz, port: http }
             periodSeconds: 5

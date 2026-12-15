@@ -28,6 +28,8 @@ secretGenerator:
     envs: [secrets/orders.env]
   - name: users-secrets
     envs: [secrets/users.env]
+  - name: notifications-secrets
+    envs: [secrets/notifications.env]
 patches:
   - target: { kind: Deployment, labelSelector: "app.kubernetes.io/part-of=elegance" }
     patch: |-

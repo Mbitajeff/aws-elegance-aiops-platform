@@ -43,6 +43,10 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: LOG_LEVEL, value: INFO }
+            - { name: CATALOG_URL, value: http://catalog }
+            - { name: CART_URL, value: http://cart }
+            - { name: ORDERS_URL, value: http://orders }
+            - { name: USERS_URL, value: http://users }
           readinessProbe:
             httpGet: { path: /readyz, port: http }
             periodSeconds: 5
@@ -65,6 +69,10 @@ spec:
             capabilities: { drop: ["ALL"] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+            # Next.js writes its render cache here; the rest of the filesystem is read-only.
+            - { name: next-cache, mountPath: /srv/.next/cache }
       volumes:
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
+        - name: next-cache
+          emptyDir: { sizeLimit: 128Mi }

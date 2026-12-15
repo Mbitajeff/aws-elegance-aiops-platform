@@ -1,0 +1,20 @@
+# Trivy findings we accept on purpose. CI fails on any other HIGH or CRITICAL
+# finding. Each entry needs a reason; review them when the design changes.
+
+# EKS public endpoint: enabled so `make up` works from a laptop, but limited to
+# the operator's current /32 (admin_cidrs, validated to never be 0.0.0.0/0).
+# The scanner cannot see that value, which scripts/infra.sh sets at apply time.
+AWS-0040
+AVD-AWS-0040
+
+# Node security group allows outbound traffic: nodes pull images, reach AWS
+# APIs and Sigstore through the NAT gateway. Narrowing it needs interface VPC
+# endpoints for every AWS service used (about 7 USD per endpoint per zone per month).
+AWS-0104
+AVD-AWS-0104
+
+# CloudFront minimum TLS version: the default *.cloudfront.net certificate is
+# fixed by AWS. With a custom domain and an ACM certificate, set
+# minimum_protocol_version = "TLSv1.2_2021" and remove this entry.
+AWS-0013
+AVD-AWS-0013

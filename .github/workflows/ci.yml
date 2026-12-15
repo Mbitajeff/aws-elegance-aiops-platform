@@ -15,8 +15,10 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
   KUSTOMIZE_VERSION: "5.4.3"
   KUBECONFORM_VERSION: "0.6.7"
+  KIND_VERSION: "0.33.0"
   TRIVY_IMAGE: "aquasec/trivy:0.76.2"
 
 jobs:
@@ -24,8 +26,8 @@ jobs:
     name: lint + test
     runs-on: ubuntu-latest
     services:
-      # Real Postgres: the seat ledger's guarantees live in the database,
-      # so they are tested against the database.
+      # Real Postgres: stock, carts, orders and the outbox keep their guarantees
+      # in the database, so they are tested against the database.
       postgres:
         image: postgres:16.6-alpine
         env:
@@ -49,6 +51,26 @@ jobs:
       - run: make setup
       - run: make lint
       - run: make test
+
+  web:
+    name: storefront typecheck + test + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
 
   manifests:
     name: validate k8s manifests
@@ -78,18 +100,18 @@ jobs:
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
-          # A change to the shared library or Dockerfile rebuilds every service.
+          # A change to the shared library or a Dockerfile rebuilds every service that uses it.
           filters: |
-            web: [services/web/**, libs/**, docker/**]
-            catalog: [services/catalog/**, libs/**, docker/**]
-            cart: [services/cart/**, libs/**, docker/**]
-            orders: [services/orders/**, libs/**, docker/**]
-            users: [services/users/**, libs/**, docker/**]
-            notifications: [services/notifications/**, libs/**, docker/**]
+            web: [services/web/**, docker/web.Dockerfile]
+            catalog: [services/catalog/**, libs/**, docker/python-service.Dockerfile]
+            cart: [services/cart/**, libs/**, docker/python-service.Dockerfile]
+            orders: [services/orders/**, libs/**, docker/python-service.Dockerfile]
+            users: [services/users/**, libs/**, docker/python-service.Dockerfile]
+            notifications: [services/notifications/**, libs/**, docker/python-service.Dockerfile]
 
   image:
     name: build + scan ${{ matrix.service }}
-    needs: [python, changes]
+    needs: [python, web, changes]
     if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
@@ -101,14 +123,46 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
+        env:
+          SERVICE: ${{ matrix.service }}
+          VERSION: ${{ github.sha }}
         run: |
-          docker build -f docker/python-service.Dockerfile \
-            --build-arg SERVICE=${{ matrix.service }} \
-            --build-arg VERSION=${{ github.sha }} \
-            -t elegance/${{ matrix.service }}:${{ github.sha }} .
+          # The storefront is Node; every other service shares the Python Dockerfile.
+          if [ "$SERVICE" = web ]; then dockerfile=docker/web.Dockerfile; else dockerfile=docker/python-service.Dockerfile; fi
+          docker build -f "$dockerfile" --build-arg SERVICE="$SERVICE" --build-arg VERSION="$VERSION" \
+            -t "elegance/$SERVICE:$VERSION" .
       - name: Scan image (fail on fixable HIGH/CRITICAL)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
             elegance/${{ matrix.service }}:${{ github.sha }}
       # Phase 3: push to ECR via GitHub OIDC, generate SBOM, cosign sign, open tag-bump PR.
+
+  e2e:
+    name: e2e on kind (3 zones)
+    needs: [python, web, manifests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kind and kustomize
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -sSfLo "$HOME/bin/kind" "https://kind.sigs.k8s.io/dl/v${KIND_VERSION}/kind-linux-amd64"
+          chmod +x "$HOME/bin/kind"
+          curl -sSfL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz -C "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - run: make kind-up
+      - run: make build
+      - run: make load
+      - run: make deploy
+      - run: make smoke
+      - run: make e2e
+      - name: Show pods and recent logs on failure
+        if: failure()
+        run: |
+          kubectl -n elegance get pods -o wide
+          kubectl -n elegance logs -l app.kubernetes.io/part-of=elegance --tail=50 --prefix || true

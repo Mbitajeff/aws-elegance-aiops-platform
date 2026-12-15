@@ -20,3 +20,15 @@ def line_total(unit_price: int, quantity: int) -> int:
     if unit_price < 0 or quantity < 0:
         raise ValueError("price and quantity must not be negative")
     return unit_price * quantity
+
+
+# Delivery pricing lives here so cart (what the shopper sees) and orders
+# (what the shopper pays) can never disagree.
+FREE_DELIVERY_FROM_KES = 10_000
+DELIVERY_FEE_KES = 350  # flat Nairobi delivery
+
+
+def delivery_fee(subtotal_kes: int) -> int:
+    if subtotal_kes <= 0 or subtotal_kes >= FREE_DELIVERY_FROM_KES:
+        return 0
+    return DELIVERY_FEE_KES

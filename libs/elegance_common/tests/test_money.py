@@ -20,3 +20,11 @@ def test_line_total():
     assert line_total(4500, 3) == 13500
     with pytest.raises(ValueError):
         line_total(-1, 2)
+
+
+def test_delivery_fee_threshold():
+    from elegance_common.money import delivery_fee
+
+    assert delivery_fee(0) == 0
+    assert delivery_fee(9999) == 350
+    assert delivery_fee(10000) == 0

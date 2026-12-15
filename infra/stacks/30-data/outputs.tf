@@ -8,9 +8,9 @@ output "db_port" {
   value       = aws_db_instance.postgres.port
 }
 
-output "db_master_secret_arn" {
-  description = "Secrets Manager secret with the admin password (created by RDS)."
-  value       = aws_db_instance.postgres.master_user_secret[0].secret_arn
+output "secret_names" {
+  description = "Secrets Manager secrets the cluster reads through External Secrets."
+  value       = sort(concat([for k, s in aws_secretsmanager_secret.service : s.name], [aws_secretsmanager_secret.db_admin.name]))
 }
 
 output "data_kms_key_arn" {

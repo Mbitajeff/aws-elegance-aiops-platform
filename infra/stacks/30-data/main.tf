@@ -141,10 +141,10 @@ resource "aws_db_instance" "postgres" {
   kms_key_id            = aws_kms_key.data.arn
 
   username = "elegance_admin"
-  # RDS creates the password and keeps it in Secrets Manager, encrypted with
-  # our key. It never appears in Terraform state or code.
-  manage_master_user_password   = true
-  master_user_secret_kms_key_id = aws_kms_key.data.arn
+  # Generated here and stored in Secrets Manager (elegance/db-admin) so the
+  # in-cluster db-init job can create one database and login per service.
+  # The value is in Terraform state, which is encrypted and private (bootstrap).
+  password = random_password.db["admin"].result
 
   db_subnet_group_name   = local.network.database_subnet_group_name
   vpc_security_group_ids = [aws_security_group.db.id]

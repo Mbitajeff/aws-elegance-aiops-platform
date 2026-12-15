@@ -127,7 +127,7 @@ data "aws_iam_policy_document" "scheduler_publish" {
     resources = [data.aws_sns_topic.alerts.arn]
   }
 
-  # The topic is encrypted with the AWS managed SNS key.
+  # The topic is encrypted with the platform key (bootstrap).
   statement {
     actions   = ["kms:GenerateDataKey*", "kms:Decrypt"]
     resources = ["*"]

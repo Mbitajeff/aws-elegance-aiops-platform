@@ -16,6 +16,36 @@ locals {
 }
 
 # ---------------------------------------------------------------------------
+# One customer managed key for the platform's own records: Terraform state
+# and the alerts topic. About 1 USD a month; rotated yearly by AWS.
+# ---------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "platform_key" {
+  statement {
+    sid       = "AccountAdministration"
+    actions   = ["kms:*"]
+    resources = ["*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${local.account_id}:root"]
+    }
+  }
+}
+
+resource "aws_kms_key" "platform" {
+  description             = "${var.project}: Terraform state and alerts topic"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.platform_key.json
+}
+
+resource "aws_kms_alias" "platform" {
+  name          = "alias/${var.project}-platform"
+  target_key_id = aws_kms_key.platform.key_id
+}
+
+# ---------------------------------------------------------------------------
 # Terraform state: versioned, encrypted, private, TLS only.
 # ---------------------------------------------------------------------------
 
@@ -56,8 +86,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.platform.arn
     }
+    bucket_key_enabled = true
   }
 }
 
@@ -172,7 +204,7 @@ resource "aws_ecr_lifecycle_policy" "service" {
 
 resource "aws_sns_topic" "alerts" {
   name              = "${var.project}-alerts"
-  kms_master_key_id = "alias/aws/sns"
+  kms_master_key_id = aws_kms_key.platform.arn
 }
 
 resource "aws_sns_topic_subscription" "alerts_email" {

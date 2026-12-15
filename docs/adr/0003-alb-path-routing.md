@@ -1,6 +1,6 @@
 # ADR-0003: ALB path routing instead of a gateway service
 
-**Status:** Accepted
+**Status:** Superseded in part by [ADR-0012](0012-edge-cloudfront-waf.md): the ALB now routes only to the storefront; the APIs are internal.
 
 ## Context
 A generic gateway proxy in front of every API call adds a hop, a deployment and a failure point, and does nothing the ALB cannot do.

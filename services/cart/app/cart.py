@@ -8,12 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from elegance_common.money import line_total
+from elegance_common.money import DELIVERY_FEE_KES, FREE_DELIVERY_FROM_KES, delivery_fee, line_total
 
 MAX_QTY_PER_LINE = 10
 MAX_LINES = 20
-FREE_DELIVERY_FROM_KES = 10_000
-DELIVERY_FEE_KES = 350  # flat Nairobi delivery
+__all__ = ["DELIVERY_FEE_KES", "FREE_DELIVERY_FROM_KES", "MAX_LINES", "MAX_QTY_PER_LINE", "Cart", "CartError", "Line"]
 
 
 class CartError(ValueError):
@@ -61,9 +60,7 @@ class Cart:
 
     @property
     def delivery_kes(self) -> int:
-        if not self.lines or self.subtotal_kes >= FREE_DELIVERY_FROM_KES:
-            return 0
-        return DELIVERY_FEE_KES
+        return delivery_fee(self.subtotal_kes)
 
     @property
     def total_kes(self) -> int:

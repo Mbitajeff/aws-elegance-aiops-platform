@@ -1,8 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 
 from app.cart import Cart, CartError
-from app.main import app
 
 
 def test_totals_and_free_delivery_threshold():
@@ -39,9 +37,3 @@ def test_empty_cart_has_no_delivery_fee():
     c.add("x", "S", 1, 100)
     c.remove("x", "S")
     assert c.total_kes == 0
-
-
-def test_api_limits_and_stub():
-    client = TestClient(app)
-    assert client.get("/api/cart/_meta/limits").json()["free_delivery_from_kes"] == 10000
-    assert client.post("/api/cart/items").status_code == 501

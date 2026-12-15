@@ -2,7 +2,7 @@
 
 Elegance is a fashion store with every price in Kenya shillings. The store is kept simple on purpose. It is the workload for what this repository is really about: **building, shipping, observing, running and operating a cloud-native platform on AWS from start to finish**, with **Vazi**, an AI agent an on-call engineer can ask "is the cluster healthy?" or "why are there errors?".
 
-> **Status:** Phase 0. Six service skeletons and the platform foundations run on your laptop. See the [roadmap](#roadmap).
+> **Status:** Phase 1. The shop works end to end on your laptop: browse, bag, checkout in KSh, and an `order.placed` event that updates stock. See the [roadmap](#roadmap).
 
 Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[docs/adr/](docs/adr/)** · Visual blueprint: **[Elegance Platform Blueprint](https://claude.ai/artifact/V1MjQt2JiF7hmrRzLqLLjE)**
 
@@ -20,42 +20,72 @@ Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[
 
 | Service | Does |
 |---------|------|
-| `web` | Storefront (server-rendered, fast on 3G) |
+| `web` | Next.js storefront: home, shop with filters, product page, bag, checkout, account |
 | `catalog` | Collections, products, sizes, stock, KSh prices |
 | `cart` | Shopper carts; free delivery from KSh 10,000 |
-| `orders` | Checkout with a mock payment provider you can make slow or flaky on purpose |
+| `orders` | Checkout with a mock payment provider you can make slow or flaky on purpose; `orders-worker` publishes events |
 | `users` | Accounts with scrypt-hashed passwords |
-| `notifications` | Order confirmations |
+| `notifications` | Order confirmations (phone numbers masked in every log line) |
 
 ## Quick start (local, free)
 
-Prerequisites: Docker, [kind](https://kind.sigs.k8s.io/), kubectl, Python 3.12, make. On Windows use **WSL2** with Docker Desktop's WSL integration.
+Prerequisites: Docker, [kind](https://kind.sigs.k8s.io/), kubectl, Python 3.12, Node 22, make. On Windows use **WSL2** with Docker Desktop's WSL integration.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 make setup               # dev tools + shared library
-make lint test           # ruff + ~100 tests (Postgres tests need TEST_DATABASE_URL, else they skip)
+make lint test           # ruff + ~120 tests (Postgres tests need TEST_DATABASE_URL, else they skip)
+make web-setup web-check # storefront typecheck, tests and production build
 make kind-up             # 1 control plane + 3 workers labelled as zones kenya-a/b/c
 make build load deploy   # builds images, generates local secrets, starts Postgres and services
 make status              # every pod with its zone; fails if a service sits in one zone
 make smoke               # health + one real call per service
+make e2e                 # browse, bag, checkout, then check the events landed
 make port-forward        # storefront on http://localhost:8080
 ```
 
 Tear down with `make kind-down`.
 
+## How a purchase flows
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Shopper
+    participant W as web (Next.js)
+    participant C as cart
+    participant K as catalog
+    participant O as orders
+    participant X as orders-worker
+    participant N as notifications
+    S->>W: Add to bag
+    W->>C: POST /api/cart/{id}/items
+    C->>K: quote price and stock
+    S->>W: Place order
+    W->>O: POST /api/orders (idempotency key)
+    O->>C: read bag
+    O->>K: re-quote
+    O->>O: mock payment, then order + outbox row in one transaction
+    O-->>W: PAID, ref EL-XXXXXX
+    X->>K: order.placed (stock down)
+    X->>C: order.placed (bag closed)
+    X->>N: order.placed (confirmation)
+```
+
+More: [local development](docs/local-dev.md) · [product photos](docs/photos.md) · [credits](docs/CREDITS.md)
+
 ## Repository layout
 
 ```
 .
-├── services/              # web, catalog, cart, orders, users, notifications
+├── services/              # web (Next.js), catalog, cart, orders (+ worker), users, notifications
 ├── libs/elegance_common/  # logging + redaction, health, money (KSh), Postgres, outbox/inbox events, worker loop
-├── docker/                # one hardened Dockerfile for every service
+├── docker/                # hardened Dockerfiles: one for the Python services, one for the storefront
 ├── deploy/
 │   ├── kind/              # local 3-zone cluster
 │   └── k8s/               # Kustomize base + local overlay (restricted pods, zone spread, PDBs, Postgres)
 ├── infra/                 # Terraform stacks (Phase 2)
-├── scripts/               # zone-spread check, smoke test, local secrets
+├── scripts/               # zone-spread check, smoke test, end-to-end test, local secrets
 └── docs/                  # architecture, ADRs, runbooks
 ```
 
@@ -64,8 +94,8 @@ Tear down with `make kind-down`.
 | Phase | Outcome | Status |
 |-------|---------|--------|
 | 0 | Repo, platform foundations, six service skeletons, CI | Done |
-| 1 | Working shop on Postgres with events and payment failure dials | Next |
-| 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | |
+| 1 | Working shop on Postgres with events and payment failure dials | Done |
+| 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | Next |
 | 3 | GitHub Actions, ECR, Argo CD, signed images | |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | |
 | 5 | Vazi on Bedrock AgentCore | |

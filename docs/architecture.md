@@ -18,11 +18,11 @@ Visual version of this document: [Elegance Platform Blueprint](https://claude.ai
 
 | Service | Owns | Responsibility |
 |---------|------|----------------|
-| `web` | nothing | Server-rendered storefront, light enough for a phone on 3G. Still loads if catalog is down |
+| `web` | nothing | Next.js storefront ([ADR-0009](adr/0009-nextjs-storefront.md)). Server-rendered, so no API is exposed to the browser; cart and session live in httpOnly cookies |
 | `catalog` | `catalog_db` | Collections, products, sizes, stock, prices as whole shillings |
 | `cart` | `cart_db` | Each shopper's cart; delivery is free from KSh 10,000, otherwise KSh 350 |
-| `orders` | `orders_db` | Checkout with a mock payment provider that has failure dials ([ADR-0007](adr/0007-mock-payment-with-dials.md)) |
-| `users` | `users_db` | Accounts; scrypt password hashes, short-lived tokens |
+| `orders` | `orders_db` | Checkout with a mock payment provider that has failure dials ([ADR-0007](adr/0007-mock-payment-with-dials.md)). Email and phone stored encrypted (AES-GCM). `orders-worker` relays the outbox |
+| `users` | `users_db` | Accounts; scrypt password hashes, 1-hour signed tokens |
 | `notifications` | nothing | Reacts to `order.placed` with a confirmation message |
 
 Money is always an integer number of shillings, formatted only at the edge (`KSh 14,500`).
@@ -30,7 +30,8 @@ Money is always an integer number of shillings, formatted only at the edge (`KSh
 ## 3. Request paths
 
 * Shopper: CloudFront + WAF, then ALB `elegance-app`: `/` to `web`, `/api/<service>/*` to that service ([ADR-0003](adr/0003-alb-path-routing.md)).
-* Checkout: `orders` writes the order and an `order.placed` event in one transaction; the relay delivers it to `catalog` (reduce stock) and `notifications` ([ADR-0004](adr/0004-outbox-and-events.md)).
+* Checkout: `orders` writes the order and an `order.placed` event in one transaction; `orders-worker` delivers it to `catalog` (reduce stock), `cart` (close the bag) and `notifications` ([ADR-0004](adr/0004-outbox-and-events.md)). Each receiver records the event id in an inbox table, so a repeat delivery does nothing.
+* Retries are safe: checkout takes an idempotency key, so a double click or a retried request returns the same order.
 * Engineer: ALB `elegance-ops`, IP-restricted: Argo CD, Grafana, Jaeger and the Vazi chat.
 
 ## 4. Vazi
@@ -56,8 +57,8 @@ Flow: chat UI on EKS (Pod Identity) → AgentCore Runtime → AgentCore Gateway 
 
 | Phase | Outcome | Evidence |
 |-------|---------|----------|
-| 0 (this commit set) | Repo, platform pieces from Safiri, six service skeletons, CI | Tests pass; pods spread over 3 local zones; storefront shows the catalogue |
-| 1 | Working shop: catalog, cart, orders, users on Postgres; events; payment dials | Browse to order end to end in KSh |
+| 0 (done) | Repo, platform pieces from Safiri, six service skeletons, CI | Tests pass; pods spread over 3 local zones |
+| 1 (this commit set) | Working shop: Next.js storefront; catalog, cart, orders, users on Postgres; events; payment dials | `make e2e` passes on kind in CI: browse to order in KSh, stock and bag updated by events |
 | 2 | Terraform stacks, `make up` / `make down` | Cluster up, then nothing left running |
 | 3 | GitHub Actions to ECR, Argo CD, signed images | Only changed services build; unsigned image refused |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Dashboards and traces under load |

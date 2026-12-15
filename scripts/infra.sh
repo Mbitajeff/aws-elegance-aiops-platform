@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Elegance on AWS: bootstrap, up, down, plan, leftovers, kubeconfig.
-# Run through make (make up, make down ...). Needs: aws CLI v2, terraform (or
+# Elegance on AWS: bootstrap, up, edge, down, plan, leftovers, kubeconfig, argocd.
+# Run through make (make up, make edge, make down ...). Needs: aws CLI v2, terraform (or
 # TF=tofu), kubectl, curl. Uses whatever AWS credentials your shell has
 # (AWS_PROFILE, SSO or environment variables).
 set -euo pipefail
@@ -11,6 +11,7 @@ REGION=${AWS_REGION:-af-south-1}
 PROJECT=${PROJECT:-elegance}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STACKS=(10-network 20-cluster 30-data 40-platform)
+EDGE=50-edge # applied separately (make edge): it needs the storefront's ALB
 
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!!  %s\033[0m\n' "$*"; }
@@ -82,6 +83,13 @@ kubeconfig() {
 
 cluster_exists() { aws eks describe-cluster --region "$REGION" --name "$PROJECT" >/dev/null 2>&1; }
 
+storefront_alb() {
+  aws resourcegroupstaggingapi get-resources --region "$REGION" \
+    --tag-filters "Key=elbv2.k8s.aws/cluster,Values=$PROJECT" "Key=ingress.k8s.aws/stack,Values=$PROJECT/web" \
+    --resource-type-filters elasticloadbalancing:loadbalancer \
+    --query 'ResourceTagMappingList[0].ResourceARN' --output text 2>/dev/null | grep -v None || true
+}
+
 case $cmd in
   bootstrap)
     need aws
@@ -92,8 +100,10 @@ case $cmd in
     cd "$ROOT/infra/bootstrap"
     $TF init -input=false >/dev/null
     $TF apply -input=false ${APPROVE[@]+"${APPROVE[@]}"} \
-      -var "region=$REGION" -var "alert_email=$ALERT_EMAIL" -var "monthly_budget_usd=${BUDGET_USD:-25}"
+      -var "region=$REGION" -var "alert_email=$ALERT_EMAIL" -var "monthly_budget_usd=${BUDGET_USD:-25}" \
+      -var "create_github_oidc_provider=${CREATE_GITHUB_OIDC:-true}"
     say "Check $ALERT_EMAIL and click 'Confirm subscription' in the AWS Notifications email."
+    say "Then add the GitHub repository variable AWS_ROLE_ARN = $($TF output -raw github_ci_role_arn) (docs/deploy-eks.md, step 1)."
     ;;
 
   plan)
@@ -119,7 +129,35 @@ case $cmd in
     done
     say "Elegance platform is up in $REGION ($(( ($(date +%s) - start) / 60 )) min)"
     kubectl get nodes -L topology.kubernetes.io/zone,karpenter.sh/capacity-type
+    echo
+    echo "Argo CD is now deploying the shop from GitHub. Watch it with 'make argocd'."
+    echo "When the storefront Ingress has an ALB, run 'make edge' for CloudFront + WAF."
     warn "It costs money while it runs. Run 'make down' when you are done."
+    ;;
+
+  edge)
+    common_env
+    b=$B
+    say "Waiting for the storefront ALB (created by Argo CD + the AWS Load Balancer Controller)"
+    for _ in $(seq 60); do
+      [[ -n $(storefront_alb) ]] && break
+      echo "  not there yet..."
+      sleep 10
+    done
+    [[ -n $(storefront_alb) ]] || die "no storefront ALB after 10 minutes: check 'make argocd' (is the app synced? are images published?)"
+    say "apply $EDGE (CloudFront distributions take 5 to 15 minutes)"
+    stack_init "$EDGE" "$b"
+    (cd "$ROOT/infra/stacks/$EDGE" && $TF apply -input=false ${APPROVE[@]+"${APPROVE[@]}"} &&
+      say "Shop: $($TF output -raw storefront_url)")
+    ;;
+
+  argocd)
+    need kubectl
+    kubeconfig
+    echo "Argo CD: http://localhost:8081  user: admin  password:"
+    kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+    echo
+    kubectl -n argocd port-forward svc/argocd-server 8081:80
     ;;
 
   down)
@@ -129,8 +167,17 @@ case $cmd in
       read -r -p "Type '$PROJECT' to destroy the platform in $REGION: " answer
       [[ $answer == "$PROJECT" ]] || die "cancelled"
     fi
+    # CloudFront first: it points at the ALB that the next step removes.
+    stack_init "$EDGE" "$b"
+    if [[ -n $(cd "$ROOT/infra/stacks/$EDGE" && $TF state list 2>/dev/null) ]]; then
+      say "destroy $EDGE (disabling CloudFront takes a few minutes)"
+      (cd "$ROOT/infra/stacks/$EDGE" && $TF destroy -input=false ${APPROVE[@]+"${APPROVE[@]}"})
+    fi
     if cluster_exists; then
       kubeconfig
+      say "Removing the Argo CD app (and with it the shop and its ALB)"
+      # Otherwise Argo CD would recreate what the next steps delete.
+      kubectl -n argocd delete applications.argoproj.io "$PROJECT" --ignore-not-found --wait=true --timeout=5m || true
       say "Removing load balancers and Karpenter nodes before the cluster goes"
       kubectl delete ingress --all --all-namespaces --ignore-not-found --wait=true || true
       kubectl get svc --all-namespaces -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' |
@@ -178,6 +225,8 @@ case $cmd in
       --filter "Name=tag:Project,Values=$PROJECT" "Name=state,Values=pending,available" --query 'NatGateways[].NatGatewayId' --output text)"
     check "Elastic IPs" "$(aws ec2 describe-addresses --region "$REGION" \
       --filters "Name=tag:Project,Values=$PROJECT" --query 'Addresses[].PublicIp' --output text)"
+    check "CloudFront distributions" "$(aws cloudfront list-distributions \
+      --query "DistributionList.Items[?starts_with(Comment, 'Elegance storefront')].Id" --output text)"
     check "RDS instances" "$(aws rds describe-db-instances --region "$REGION" \
       --query "DBInstances[?DBInstanceIdentifier=='$PROJECT'].DBInstanceStatus" --output text)"
     if [[ $found == 1 ]]; then
@@ -192,7 +241,7 @@ case $cmd in
     ;;
 
   *)
-    echo "usage: $0 {bootstrap|plan|up|down|leftovers|kubeconfig}"
+    echo "usage: $0 {bootstrap|plan|up|edge|down|leftovers|kubeconfig|argocd}"
     exit 2
     ;;
 esac

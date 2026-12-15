@@ -51,15 +51,15 @@ Flow: chat UI on EKS (Pod Identity) → AgentCore Runtime → AgentCore Gateway 
 ## 5. Where it runs
 
 * **Locally** (Phases 0, 1, parts of 3): kind with three workers labelled as zones `kenya-a/b/c`, Postgres in the cluster, secrets from `make secrets` ([ADR-0006](adr/0006-local-first-kind.md)).
-* **AWS** (bursts): `af-south-1` for the workload; Vazi's Bedrock pieces where AgentCore is available ([ADR-0002](adr/0002-region-af-south-1.md)).
+* **AWS** (bursts): `af-south-1` (Cape Town) for the workload, since AWS has no Region in Kenya; Vazi's AgentCore pieces in `eu-central-1` (Frankfurt), reading only redacted operational data ([ADR-0010](adr/0010-kenya-first-regions.md)). Terraform stacks and `make up` / `make down`: [infra/README.md](../infra/README.md).
 
 ## 6. Phases
 
 | Phase | Outcome | Evidence |
 |-------|---------|----------|
 | 0 (done) | Repo, platform pieces from Safiri, six service skeletons, CI | Tests pass; pods spread over 3 local zones |
-| 1 (this commit set) | Working shop: Next.js storefront; catalog, cart, orders, users on Postgres; events; payment dials | `make e2e` passes on kind in CI: browse to order in KSh, stock and bag updated by events |
-| 2 | Terraform stacks, `make up` / `make down` | Cluster up, then nothing left running |
+| 1 (done) | Working shop: Next.js storefront; catalog, cart, orders, users on Postgres; events; payment dials | `make e2e` passes on kind in CI: browse to order in KSh, stock and bag updated by events |
+| 2 (this commit set) | Terraform: bootstrap, network, EKS + Karpenter, RDS, load balancer controller; `make up` / `make down` | CI validates and lints every stack; first `make up` is checked with `kubectl get nodes` across 3 zones and `make leftovers` after `make down` |
 | 3 | GitHub Actions to ECR, Argo CD, signed images | Only changed services build; unsigned image refused |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Dashboards and traces under load |
 | 5 | Vazi with tools, chat UI, fix PRs, evals | A planted incident diagnosed correctly |

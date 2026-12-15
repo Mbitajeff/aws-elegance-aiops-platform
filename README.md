@@ -2,7 +2,7 @@
 
 Elegance is a fashion store with every price in Kenya shillings. The store is kept simple on purpose. It is the workload for what this repository is really about: **building, shipping, observing, running and operating a cloud-native platform on AWS from start to finish**, with **Vazi**, an AI agent an on-call engineer can ask "is the cluster healthy?" or "why are there errors?".
 
-> **Status:** Phase 1. The shop works end to end on your laptop: browse, bag, checkout in KSh, and an `order.placed` event that updates stock. See the [roadmap](#roadmap).
+> **Status:** Phase 2. The shop works end to end (proven on kind in CI), and Terraform builds the platform on AWS in Cape Town, the closest Region to Kenya, with `make up` and removes it with `make down`. See the [roadmap](#roadmap).
 
 Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[docs/adr/](docs/adr/)** · Visual blueprint: **[Elegance Platform Blueprint](https://claude.ai/artifact/V1MjQt2JiF7hmrRzLqLLjE)**
 
@@ -29,7 +29,7 @@ Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[
 
 ## Quick start (local, free)
 
-Prerequisites: Docker, [kind](https://kind.sigs.k8s.io/), kubectl, Python 3.12, Node 22, make. On Windows use **WSL2** with Docker Desktop's WSL integration.
+Prerequisites: Docker, [kind](https://kind.sigs.k8s.io/), kubectl, Python 3.12, Node 22, make. (AWS adds the AWS CLI and Terraform.) On Windows use **WSL2** with Docker Desktop's WSL integration.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -45,6 +45,18 @@ make port-forward        # storefront on http://localhost:8080
 ```
 
 Tear down with `make kind-down`.
+
+## On AWS (Cape Town)
+
+There is no AWS Region in Kenya, so Elegance runs in `af-south-1` (Cape Town), and shopper data stays in Africa ([why](docs/adr/0010-kenya-first-regions.md)). Setup takes one evening: [docs/aws-setup.md](docs/aws-setup.md).
+
+```bash
+make bootstrap ALERT_EMAIL=you@example.com   # once: state bucket, ECR, alerts, 25 USD budget
+make up                                      # about 20 min: VPC, EKS 1.36, RDS, Karpenter
+make down                                    # destroy, then check nothing is left billing
+```
+
+Stacks and diagram: [infra/README.md](infra/README.md).
 
 ## How a purchase flows
 
@@ -84,8 +96,8 @@ More: [local development](docs/local-dev.md) · [product photos](docs/photos.md)
 ├── deploy/
 │   ├── kind/              # local 3-zone cluster
 │   └── k8s/               # Kustomize base + local overlay (restricted pods, zone spread, PDBs, Postgres)
-├── infra/                 # Terraform stacks (Phase 2)
-├── scripts/               # zone-spread check, smoke test, end-to-end test, local secrets
+├── infra/                 # Terraform: bootstrap + stacks 10-network, 20-cluster, 30-data, 40-platform
+├── scripts/               # zone-spread check, smoke and e2e tests, local secrets, infra up/down
 └── docs/                  # architecture, ADRs, runbooks
 ```
 
@@ -95,8 +107,8 @@ More: [local development](docs/local-dev.md) · [product photos](docs/photos.md)
 |-------|---------|--------|
 | 0 | Repo, platform foundations, six service skeletons, CI | Done |
 | 1 | Working shop on Postgres with events and payment failure dials | Done |
-| 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | Next |
-| 3 | GitHub Actions, ECR, Argo CD, signed images | |
+| 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | Done |
+| 3 | GitHub Actions to ECR, Argo CD, signed images, CloudFront + WAF | Next |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | |
 | 5 | Vazi on Bedrock AgentCore | |
 | 6 | Game day and write-up | |

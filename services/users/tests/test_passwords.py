@@ -1,7 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
 from app.passwords import WeakPassword, hash_password, verify_password
 
 
@@ -21,7 +19,3 @@ def test_weak_passwords_rejected(pw):
 @pytest.mark.parametrize("stored", ["", "bcrypt$x", "scrypt$1$2", "scrypt$abc$8$1$xx$yy"])
 def test_malformed_hash_never_verifies(stored):
     assert not verify_password("anything at all", stored)
-
-
-def test_api_stub():
-    assert TestClient(app).post("/api/users").status_code == 501

@@ -1,0 +1,5 @@
+# Set by infra/stacks/40-platform.
+registry: 000000000000.dkr.ecr.af-south-1.amazonaws.com
+project: elegance
+namespace: elegance
+signer: https://github.com/OWNER/REPO/.github/workflows/ci.yml@refs/heads/main

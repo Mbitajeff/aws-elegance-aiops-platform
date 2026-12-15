@@ -1,0 +1,45 @@
+# Only images that CI built and signed on main may run in the shop's namespace.
+# Signing is keyless (Sigstore): the signature is tied to the GitHub workflow
+# identity, so there is no private key to leak or rotate.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: {{ .Values.project }}-signed-images
+spec:
+  validationActions: [Deny]
+  # Check pods only. Generating Deployment rules too would rewrite Deployment
+  # images to digests, and Argo CD would see that as drift from Git.
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Values.namespace | quote }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: {{ printf "%s/%s/*" .Values.registry .Values.project | quote }}
+  credentials:
+    providers: ["amazon"]
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - subject: {{ .Values.signer | quote }}
+              issuer: "https://token.actions.githubusercontent.com"
+        ctlog:
+          url: "https://rekor.sigstore.dev"
+  validationConfigurations:
+    # Pin each pod to the exact signed image digest.
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(e, e > 0)
+      message: "Image is not signed by Elegance CI on main; it was not built by the pipeline."

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: elegance-policies
+description: Kyverno policies for Elegance (image signatures)
+type: application
+version: 0.1.0

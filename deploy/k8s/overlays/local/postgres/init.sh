@@ -1,0 +1,17 @@
+#!/bin/sh
+# One database and one login role per service: no service can read another's data.
+set -eu
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<SQL
+CREATE ROLE catalog LOGIN PASSWORD '${CATALOG_DB_PASSWORD}';
+CREATE DATABASE catalog_db OWNER catalog;
+REVOKE ALL ON DATABASE catalog_db FROM PUBLIC;
+CREATE ROLE cart LOGIN PASSWORD '${CART_DB_PASSWORD}';
+CREATE DATABASE cart_db OWNER cart;
+REVOKE ALL ON DATABASE cart_db FROM PUBLIC;
+CREATE ROLE orders LOGIN PASSWORD '${ORDERS_DB_PASSWORD}';
+CREATE DATABASE orders_db OWNER orders;
+REVOKE ALL ON DATABASE orders_db FROM PUBLIC;
+CREATE ROLE users LOGIN PASSWORD '${USERS_DB_PASSWORD}';
+CREATE DATABASE users_db OWNER users;
+REVOKE ALL ON DATABASE users_db FROM PUBLIC;
+SQL

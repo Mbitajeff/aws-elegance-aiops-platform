@@ -1,0 +1,17 @@
+# Local cluster that behaves like 3 availability zones.
+# Workers carry the same zone label AWS sets, so topology spread rules and
+# PodDisruptionBudgets are exercised locally exactly as they will be on EKS.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: elegance
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: kenya-a
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: kenya-b
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: kenya-c

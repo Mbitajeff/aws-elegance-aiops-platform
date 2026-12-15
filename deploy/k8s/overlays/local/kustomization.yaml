@@ -1,0 +1,36 @@
+# Local kind overlay. Images are built locally and loaded with `kind load`,
+# so they must never be pulled from a registry. Secrets come from
+# secrets/*.env, which `make secrets` generates and git ignores.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - postgres/statefulset.yaml
+namespace: elegance
+images:
+  - { name: elegance/web, newTag: dev }
+  - { name: elegance/catalog, newTag: dev }
+  - { name: elegance/cart, newTag: dev }
+  - { name: elegance/orders, newTag: dev }
+  - { name: elegance/users, newTag: dev }
+  - { name: elegance/notifications, newTag: dev }
+configMapGenerator:
+  - name: postgres-init
+    files: [postgres/init.sh]
+secretGenerator:
+  - name: postgres-secrets
+    envs: [secrets/postgres.env]
+  - name: catalog-secrets
+    envs: [secrets/catalog.env]
+  - name: cart-secrets
+    envs: [secrets/cart.env]
+  - name: orders-secrets
+    envs: [secrets/orders.env]
+  - name: users-secrets
+    envs: [secrets/users.env]
+patches:
+  - target: { kind: Deployment, labelSelector: "app.kubernetes.io/part-of=elegance" }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never

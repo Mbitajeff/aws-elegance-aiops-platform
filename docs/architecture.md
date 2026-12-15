@@ -1,0 +1,65 @@
+# Elegance: Architecture
+
+Elegance is a fashion store with prices in Kenya shillings. The store is deliberately simple. Its job is to be a realistic workload for the real subject: **how a cloud-native platform on AWS is built, shipped, observed, kept running, and operated with an AI agent.**
+
+Visual version of this document: [Elegance Platform Blueprint](https://claude.ai/artifact/V1MjQt2JiF7hmrRzLqLLjE). Decisions: [docs/adr/](adr/).
+
+## 1. The five pillars
+
+| Pillar | Tools | What Elegance adds beyond a typical reference build |
+|--------|-------|------------------------------------------------------|
+| Infrastructure as code | Terraform: VPC over 3 zones, EKS, ECR, RDS, Karpenter | Layered stacks with separate state ([ADR-0005](adr/0005-terraform-stacks.md)), `make up` / `make down`, Infracost on pull requests |
+| Automated delivery | GitHub Actions, ECR, Argo CD | Only changed services build; images tagged with the git commit, signed with cosign, verified by Kyverno; GitHub OIDC instead of stored keys |
+| Observability | Prometheus, Grafana, Jaeger, Fluent Bit to CloudWatch | SLOs with burn-rate alerts that also start a Vazi investigation |
+| Reliability | Topology spread, HPA, PodDisruptionBudgets, Karpenter | A recorded game day: lose a zone, break payments, measure recovery |
+| AI for operations | Vazi on Bedrock AgentCore | Read-only tools, a "what changed?" tool, fixes proposed as pull requests, an eval set of planted incidents ([ADR-0008](adr/0008-vazi-read-only.md)) |
+
+## 2. Services
+
+| Service | Owns | Responsibility |
+|---------|------|----------------|
+| `web` | nothing | Server-rendered storefront, light enough for a phone on 3G. Still loads if catalog is down |
+| `catalog` | `catalog_db` | Collections, products, sizes, stock, prices as whole shillings |
+| `cart` | `cart_db` | Each shopper's cart; delivery is free from KSh 10,000, otherwise KSh 350 |
+| `orders` | `orders_db` | Checkout with a mock payment provider that has failure dials ([ADR-0007](adr/0007-mock-payment-with-dials.md)) |
+| `users` | `users_db` | Accounts; scrypt password hashes, short-lived tokens |
+| `notifications` | nothing | Reacts to `order.placed` with a confirmation message |
+
+Money is always an integer number of shillings, formatted only at the edge (`KSh 14,500`).
+
+## 3. Request paths
+
+* Shopper: CloudFront + WAF, then ALB `elegance-app`: `/` to `web`, `/api/<service>/*` to that service ([ADR-0003](adr/0003-alb-path-routing.md)).
+* Checkout: `orders` writes the order and an `order.placed` event in one transaction; the relay delivers it to `catalog` (reduce stock) and `notifications` ([ADR-0004](adr/0004-outbox-and-events.md)).
+* Engineer: ALB `elegance-ops`, IP-restricted: Argo CD, Grafana, Jaeger and the Vazi chat.
+
+## 4. Vazi
+
+Vazi ("outfit" in Swahili) answers an on-call engineer's questions from evidence.
+
+| Tool | Reads | Answers |
+|------|-------|---------|
+| `fetch_logs` | CloudWatch Logs | What a service logged, and when |
+| `fetch_metrics` | Prometheus | Error rates, latency, CPU, memory |
+| `cluster_health` | EKS API (read-only RBAC) | Nodes, deployments, restarting pods |
+| `recent_changes` | Argo CD + GitHub | What was deployed just before things broke |
+| `propose_fix` | GitHub | Opens a pull request; never changes the cluster |
+
+Flow: chat UI on EKS (Pod Identity) → AgentCore Runtime → AgentCore Gateway → one Lambda per tool.
+
+## 5. Where it runs
+
+* **Locally** (Phases 0, 1, parts of 3): kind with three workers labelled as zones `kenya-a/b/c`, Postgres in the cluster, secrets from `make secrets` ([ADR-0006](adr/0006-local-first-kind.md)).
+* **AWS** (bursts): `af-south-1` for the workload; Vazi's Bedrock pieces where AgentCore is available ([ADR-0002](adr/0002-region-af-south-1.md)).
+
+## 6. Phases
+
+| Phase | Outcome | Evidence |
+|-------|---------|----------|
+| 0 (this commit set) | Repo, platform pieces from Safiri, six service skeletons, CI | Tests pass; pods spread over 3 local zones; storefront shows the catalogue |
+| 1 | Working shop: catalog, cart, orders, users on Postgres; events; payment dials | Browse to order end to end in KSh |
+| 2 | Terraform stacks, `make up` / `make down` | Cluster up, then nothing left running |
+| 3 | GitHub Actions to ECR, Argo CD, signed images | Only changed services build; unsigned image refused |
+| 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Dashboards and traces under load |
+| 5 | Vazi with tools, chat UI, fix PRs, evals | A planted incident diagnosed correctly |
+| 6 | Game day and write-up | Blog post and evidence |

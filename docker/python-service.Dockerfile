@@ -22,7 +22,12 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=${VERSION}
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin elegance
+# Apply Debian security fixes released after the base image was built.
+# Without this, Trivy fails the build on fixed HIGH CVEs (glibc, OpenSSL, zstd).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin elegance
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /srv
 # app/ and, where present, migrations/ (tests are excluded by .dockerignore)

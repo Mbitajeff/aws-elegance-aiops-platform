@@ -2,7 +2,7 @@
 
 Elegance is a fashion store with every price in Kenya shillings. The store is kept simple on purpose. It is the workload for what this repository is really about: **building, shipping, observing, running and operating a cloud-native platform on AWS from start to finish**, with **Vazi**, an AI agent an on-call engineer can ask "is the cluster healthy?" or "why are there errors?".
 
-> **Status:** Phase 2. The shop works end to end (proven on kind in CI), and Terraform builds the platform on AWS in Cape Town, the closest Region to Kenya, with `make up` and removes it with `make down`. See the [roadmap](#roadmap).
+> **Status:** Phase 3. CI publishes signed images to ECR with no stored keys, Argo CD deploys the shop to EKS in Cape Town from Git, Kyverno admits only signed images, and CloudFront serves it from the Nairobi edge behind WAF. See the [roadmap](#roadmap).
 
 Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[docs/adr/](docs/adr/)** · Visual blueprint: **[Elegance Platform Blueprint](https://claude.ai/artifact/V1MjQt2JiF7hmrRzLqLLjE)**
 
@@ -52,9 +52,12 @@ There is no AWS Region in Kenya, so Elegance runs in `af-south-1` (Cape Town), a
 
 ```bash
 make bootstrap ALERT_EMAIL=you@example.com   # once: state bucket, ECR, alerts, 25 USD budget
-make up                                      # about 20 min: VPC, EKS 1.36, RDS, Karpenter
+make up                                      # about 25 min: VPC, EKS 1.36, RDS, Karpenter, Argo CD
+make edge                                    # CloudFront (Nairobi edge) + WAF in front of the shop
 make down                                    # destroy, then check nothing is left billing
 ```
+
+First deployment, step by step: [docs/deploy-eks.md](docs/deploy-eks.md).
 
 Stacks and diagram: [infra/README.md](infra/README.md).
 
@@ -108,8 +111,8 @@ More: [local development](docs/local-dev.md) · [product photos](docs/photos.md)
 | 0 | Repo, platform foundations, six service skeletons, CI | Done |
 | 1 | Working shop on Postgres with events and payment failure dials | Done |
 | 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | Done |
-| 3 | GitHub Actions to ECR, Argo CD, signed images, CloudFront + WAF | Next |
-| 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | |
+| 3 | GitHub Actions to ECR, Argo CD, signed images, CloudFront + WAF | Done |
+| 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Next |
 | 5 | Vazi on Bedrock AgentCore | |
 | 6 | Game day and write-up | |
 

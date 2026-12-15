@@ -29,7 +29,7 @@ Money is always an integer number of shillings, formatted only at the edge (`KSh
 
 ## 3. Request paths
 
-* Shopper: CloudFront + WAF, then ALB `elegance-app`: `/` to `web`, `/api/<service>/*` to that service ([ADR-0003](adr/0003-alb-path-routing.md)).
+* Shopper: CloudFront (Nairobi edge) + WAF, then an ALB that only CloudFront can reach, then `web`. The APIs are internal: the storefront calls them server-side ([ADR-0012](adr/0012-edge-cloudfront-waf.md)).
 * Checkout: `orders` writes the order and an `order.placed` event in one transaction; `orders-worker` delivers it to `catalog` (reduce stock), `cart` (close the bag) and `notifications` ([ADR-0004](adr/0004-outbox-and-events.md)). Each receiver records the event id in an inbox table, so a repeat delivery does nothing.
 * Retries are safe: checkout takes an idempotency key, so a double click or a retried request returns the same order.
 * Engineer: ALB `elegance-ops`, IP-restricted: Argo CD, Grafana, Jaeger and the Vazi chat.
@@ -59,8 +59,8 @@ Flow: chat UI on EKS (Pod Identity) → AgentCore Runtime → AgentCore Gateway 
 |-------|---------|----------|
 | 0 (done) | Repo, platform pieces from Safiri, six service skeletons, CI | Tests pass; pods spread over 3 local zones |
 | 1 (done) | Working shop: Next.js storefront; catalog, cart, orders, users on Postgres; events; payment dials | `make e2e` passes on kind in CI: browse to order in KSh, stock and bag updated by events |
-| 2 (this commit set) | Terraform: bootstrap, network, EKS + Karpenter, RDS, load balancer controller; `make up` / `make down` | CI validates and lints every stack; first `make up` is checked with `kubectl get nodes` across 3 zones and `make leftovers` after `make down` |
-| 3 | GitHub Actions to ECR, Argo CD, signed images | Only changed services build; unsigned image refused |
+| 2 (done) | Terraform: bootstrap, network, EKS + Karpenter, RDS, load balancer controller; `make up` / `make down` | CI validates and lints every stack; first `make up` is checked with `kubectl get nodes` across 3 zones and `make leftovers` after `make down` |
+| 3 (this commit set) | GitHub OIDC to ECR, cosign keyless signing and SBOM, deploy pull requests, Argo CD, Kyverno, External Secrets, CloudFront + WAF | Only changed services build; an unsigned image is refused; the shop loads from `*.cloudfront.net` ([ADR-0011](adr/0011-gitops-and-signed-images.md)) |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Dashboards and traces under load |
 | 5 | Vazi with tools, chat UI, fix PRs, evals | A planted incident diagnosed correctly |
 | 6 | Game day and write-up | Blog post and evidence |

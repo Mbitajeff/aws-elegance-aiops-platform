@@ -53,14 +53,18 @@ This creates, in Cape Town:
 
 | Item | Why | Cost while idle |
 |------|-----|-----------------|
+| KMS key `alias/elegance-platform` | Encrypts the state bucket and alerts topic | about 1 USD a month |
 | S3 bucket `elegance-tfstate-<account>-af-south-1` | Terraform state for every stack, versioned and encrypted | cents |
 | Six ECR repositories (`elegance/web`, ...) | Container images, scanned on push | cents per GB |
 | SNS topic `elegance-alerts` | Budget and reminder emails | free |
 | Budget `elegance-monthly` | Emails at 50%, 80%, 100% and on forecast | free |
+| IAM role `elegance-github-ci` + GitHub OIDC provider | Lets CI on main push images, with no stored keys | free |
 
 Then **confirm the subscription** in the "AWS Notification" email. The bootstrap state file stays on your machine in `infra/bootstrap/terraform.tfstate` (git-ignored): keep it.
 
 ## 5. Build and remove the platform
+
+For the full first deployment of the shop (GitHub settings, publishing images, Argo CD, CloudFront), follow [deploy-eks.md](deploy-eks.md). The commands below build and remove the platform itself.
 
 ```bash
 make plan     # optional: see what will be created
@@ -84,6 +88,8 @@ Rough on-demand prices in `af-south-1` while the platform is **up** (check the [
 | NAT gateway (one) | about 0.06 USD per hour, plus data |
 | RDS db.t3.micro, single zone | about 0.03 USD per hour |
 | Karpenter nodes | Spot prices, only while pods need them |
-| **Total** | **roughly 0.30 to 0.50 USD per hour** (about KSh 40 to 65) |
+| WAF web ACL and 4 rules (after `make edge`) | about 9 USD a month, prorated hourly, so about 0.01 USD per hour |
+| ALB and CloudFront (after `make edge`) | about 0.03 USD per hour, plus traffic |
+| **Total** | **roughly 0.35 to 0.55 USD per hour** (about KSh 45 to 70) |
 
 With the default 25 USD budget, that is around 50 to 80 hours of running time a month. When it is **down**, the cost is close to zero.

@@ -1,6 +1,6 @@
 # infra: Elegance on AWS
 
-Terraform for the platform in **Cape Town (`af-south-1`)**, the closest full AWS Region to Kenya. Why Cape Town, and what stays where: [ADR-0010](../docs/adr/0010-kenya-first-regions.md). First-time setup: [docs/aws-setup.md](../docs/aws-setup.md).
+Terraform for the platform in **N. Virginia (`us-east-1`)**: the cheapest AWS Region, with every service Elegance needs, Vazi's AgentCore included. Why, and what that trades away: [ADR-0013](../docs/adr/0013-region-us-east-1.md). First-time setup: [docs/aws-setup.md](../docs/aws-setup.md).
 
 ```mermaid
 flowchart LR
@@ -8,7 +8,7 @@ flowchart LR
         S["Shoppers (phones)"]
         J["Jeff: make up / make down"]
     end
-    subgraph CPT["af-south-1 (Cape Town)"]
+    subgraph CPT["us-east-1 (N. Virginia)"]
         subgraph VPC["VPC 10.40.0.0/16, 3 zones"]
             PUB["Public subnets: ALB"]
             PRIV["Private subnets: EKS nodes (system + Karpenter Spot)"]
@@ -23,13 +23,13 @@ flowchart LR
         CF["CloudFront + WAF"]
     end
     GH["GitHub: CI (OIDC) + repo"]
-    FRA["eu-central-1 (Frankfurt): Vazi agent, Phase 5"]
+    VAZI["Vazi agent on AgentCore, Phase 5"]
     S --> CF -->|"only CloudFront may reach the ALB"| PUB --> PRIV --> DB
     J --> CP --> PRIV
     GH -->|"push + cosign"| ECR
     PRIV -->|"Argo CD pulls Git"| GH
     SM -->|"External Secrets"| PRIV
-    PRIV -->|"redacted logs and metrics only"| FRA
+    PRIV -->|"redacted logs and metrics only"| VAZI
 ```
 
 ## Stacks
@@ -39,12 +39,12 @@ Each stack has its own state file in the bootstrap bucket, so one layer can be r
 | Stack | Creates | Kept by `make down`? |
 |-------|---------|----------------------|
 | `bootstrap/` | State bucket and alerts topic (platform KMS key), ECR repositories, monthly budget, EBS encryption by default, GitHub OIDC role for CI | Yes (applied once with `make bootstrap`) |
-| `stacks/10-network` | VPC over 3 zones, one NAT gateway, flow logs, S3 gateway endpoint | No |
+| `stacks/10-network` | VPC over 3 zones (skipping `use1-az3`), one NAT gateway, flow logs, S3 gateway endpoint | No |
 | `stacks/20-cluster` | EKS 1.36, system node group, Karpenter IAM and Spot interruption queue, 21:00 EAT reminder | No |
 | `stacks/30-data` | KMS key for shopper data, RDS PostgreSQL 17 (TLS only, encrypted, backups at 03:00 EAT), per-service secrets in Secrets Manager | No |
 | `stacks/40-platform` | Karpenter (Spot first, 16 vCPU cap), AWS Load Balancer Controller, External Secrets, Kyverno with the signed-images policy, Argo CD and the Elegance app, ALB security group for CloudFront only | No |
-| `stacks/50-edge` | CloudFront (PriceClass_200, includes Nairobi) and WAF (us-east-1, as AWS requires) | No (`make edge`, destroyed first) |
-| `stacks/60-vazi` | Phase 5, in Frankfurt | Not built yet |
+| `stacks/50-edge` | CloudFront (PriceClass_200, includes Nairobi) and WAF | No (`make edge`, destroyed first) |
+| `stacks/60-vazi` | Phase 5, same Region | Not built yet |
 
 ## Commands
 
@@ -61,7 +61,7 @@ Each stack has its own state file in the bootstrap bucket, so one layer can be r
 
 ## Security and compliance notes
 
-* No long-lived keys: you use SSO, CI uses GitHub OIDC, and pods use EKS Pod Identity.
+* No long-lived keys: you sign in with `aws login` (short-lived, MFA), CI uses GitHub OIDC, and pods use EKS Pod Identity.
 * Supply chain: images are scanned, signed keyless with cosign and carry an SBOM; Kyverno admits only images signed by CI on main ([ADR-0011](../docs/adr/0011-gitops-and-signed-images.md)).
 * Edge: WAF managed rules and a per-IP rate limit; the ALB accepts only CloudFront ([ADR-0012](../docs/adr/0012-edge-cloudfront-waf.md)).
 * Scans: CI fails on any HIGH or CRITICAL Terraform finding not explained in [.trivyignore](.trivyignore).

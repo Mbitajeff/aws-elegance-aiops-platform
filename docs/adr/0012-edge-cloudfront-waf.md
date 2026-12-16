@@ -3,7 +3,7 @@
 **Status:** Accepted. Refines [ADR-0003](0003-alb-path-routing.md).
 
 ## Context
-Shoppers are in Kenya; the shop runs in Cape Town. CloudFront has edge locations in Nairobi. Many Kenyan mobile users share public IPs through carrier-grade NAT. There is no custom domain yet.
+Shoppers are in Kenya; the shop runs in N. Virginia ([ADR-0013](0013-region-us-east-1.md)). CloudFront has edge locations in Nairobi. Many Kenyan mobile users share public IPs through carrier-grade NAT. There is no custom domain yet.
 
 ## Decision
 * **Only the storefront is public.** The ALB routes `/` to `web`; the APIs are reached only by the storefront, inside the cluster (ADR-0009). This replaces ADR-0003's `/api/*` routes on the ALB.

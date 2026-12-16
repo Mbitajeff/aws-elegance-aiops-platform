@@ -2,7 +2,7 @@
 
 Elegance is a fashion store with every price in Kenya shillings. The store is kept simple on purpose. It is the workload for what this repository is really about: **building, shipping, observing, running and operating a cloud-native platform on AWS from start to finish**, with **Vazi**, an AI agent an on-call engineer can ask "is the cluster healthy?" or "why are there errors?".
 
-> **Status:** Phase 3. CI publishes signed images to ECR with no stored keys, Argo CD deploys the shop to EKS in Cape Town from Git, Kyverno admits only signed images, and CloudFront serves it from the Nairobi edge behind WAF. See the [roadmap](#roadmap).
+> **Status:** Phase 3. CI publishes signed images to ECR with no stored keys, Argo CD deploys the shop to EKS in N. Virginia from Git, Kyverno admits only signed images, and CloudFront serves it from the Nairobi edge behind WAF. See the [roadmap](#roadmap).
 
 Architecture: **[docs/architecture.md](docs/architecture.md)** · Decisions: **[docs/adr/](docs/adr/)** · Visual blueprint: **[Elegance Platform Blueprint](https://claude.ai/artifact/V1MjQt2JiF7hmrRzLqLLjE)**
 
@@ -46,9 +46,9 @@ make port-forward        # storefront on http://localhost:8080
 
 Tear down with `make kind-down`.
 
-## On AWS (Cape Town)
+## On AWS (N. Virginia)
 
-There is no AWS Region in Kenya, so Elegance runs in `af-south-1` (Cape Town), and shopper data stays in Africa ([why](docs/adr/0010-kenya-first-regions.md)). Setup takes one evening: [docs/aws-setup.md](docs/aws-setup.md).
+Elegance runs in `us-east-1`: the cheapest Region, with every service it uses in one place; Kenyan shoppers are served from CloudFront's Nairobi edge ([why, and the trade-off](docs/adr/0013-region-us-east-1.md)). Setup takes one evening: [docs/aws-setup.md](docs/aws-setup.md).
 
 ```bash
 make bootstrap ALERT_EMAIL=you@example.com   # once: state bucket, ECR, alerts, 25 USD budget
@@ -110,7 +110,7 @@ More: [local development](docs/local-dev.md) · [product photos](docs/photos.md)
 |-------|---------|--------|
 | 0 | Repo, platform foundations, six service skeletons, CI | Done |
 | 1 | Working shop on Postgres with events and payment failure dials | Done |
-| 2 | Terraform stacks on AWS (af-south-1), `make up` / `make down` | Done |
+| 2 | Terraform stacks on AWS (us-east-1), `make up` / `make down` | Done |
 | 3 | GitHub Actions to ECR, Argo CD, signed images, CloudFront + WAF | Done |
 | 4 | Prometheus, Grafana, Jaeger, CloudWatch, SLOs | Next |
 | 5 | Vazi on Bedrock AgentCore | |

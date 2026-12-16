@@ -51,7 +51,7 @@ Flow: chat UI on EKS (Pod Identity) → AgentCore Runtime → AgentCore Gateway 
 ## 5. Where it runs
 
 * **Locally** (Phases 0, 1, parts of 3): kind with three workers labelled as zones `kenya-a/b/c`, Postgres in the cluster, secrets from `make secrets` ([ADR-0006](adr/0006-local-first-kind.md)).
-* **AWS** (bursts): `af-south-1` (Cape Town) for the workload, since AWS has no Region in Kenya; Vazi's AgentCore pieces in `eu-central-1` (Frankfurt), reading only redacted operational data ([ADR-0010](adr/0010-kenya-first-regions.md)). Terraform stacks and `make up` / `make down`: [infra/README.md](../infra/README.md).
+* **AWS** (bursts): everything in `us-east-1` (N. Virginia), Vazi included; Kenyan shoppers reach it through CloudFront's Nairobi edge ([ADR-0013](adr/0013-region-us-east-1.md)). Terraform stacks and `make up` / `make down`: [infra/README.md](../infra/README.md).
 
 ## 6. Phases
 

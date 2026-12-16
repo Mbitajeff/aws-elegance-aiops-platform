@@ -1,6 +1,6 @@
 # First deployment to EKS
 
-From an empty AWS account to the shop on `https://<id>.cloudfront.net`. Do [AWS setup](aws-setup.md) steps 1 to 4 first (tools, Cape Town enabled, SSO, `make bootstrap`).
+From an empty AWS account to the shop on `https://<id>.cloudfront.net`. Do [AWS setup](aws-setup.md) steps 1 to 4 first (tools, sign-in, `make bootstrap`).
 
 ```mermaid
 flowchart TB
@@ -70,7 +70,7 @@ It prints the shop's address, `https://<id>.cloudfront.net`. Shoppers in Kenya a
 ## 7. Check, then tear down
 
 ```bash
-curl -fsS https://<id>.cloudfront.net/healthz   # {"status":"ok"} from Cape Town via Nairobi
+curl -fsS https://<id>.cloudfront.net/healthz   # {"status":"ok"} from N. Virginia via the Nairobi edge
 # then open the address on your phone: browse, add to bag, check out
 make down          # CloudFront, Argo CD app and ALB, Karpenter nodes, then every stack
 ```

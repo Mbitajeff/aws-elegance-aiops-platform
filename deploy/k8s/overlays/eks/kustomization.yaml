@@ -1,6 +1,6 @@
 # EKS overlay, deployed by Argo CD (infra/stacks/40-platform). Differences
 # from the local overlay:
-#   * images come from ECR in af-south-1, pinned to the commit that built them;
+#   * images come from ECR in us-east-1, pinned to the commit that built them;
 #     CI opens a pull request that updates the tags below after each release
 #   * secrets come from Secrets Manager through External Secrets
 #   * PostgreSQL is RDS; db-init creates one database and login per service
@@ -22,20 +22,20 @@ generatorOptions:
 # Updated by CI (deploy pull request). 000000000000 means "not published yet".
 images:
   - name: elegance/web
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/web
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/web
     newTag: unpublished
   - name: elegance/catalog
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/catalog
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/catalog
     newTag: unpublished
   - name: elegance/cart
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/cart
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/cart
     newTag: unpublished
   - name: elegance/orders
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/orders
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/orders
     newTag: unpublished
   - name: elegance/users
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/users
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/users
     newTag: unpublished
   - name: elegance/notifications
-    newName: 000000000000.dkr.ecr.af-south-1.amazonaws.com/elegance/notifications
+    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/notifications
     newTag: unpublished

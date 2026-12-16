@@ -63,7 +63,7 @@ common_env() {
   check_region
   local b
   b=$(bucket)
-  aws s3api head-bucket --bucket "$b" --region "$REGION" 2>/dev/null ||
+  aws s3api head-bucket --bucket "$b" --region "$REGION" >/dev/null 2>&1 ||
     die "state bucket $b not found: run 'make bootstrap ALERT_EMAIL=you@example.com' first"
   export TF_VAR_state_bucket=$b TF_VAR_region=$REGION
   TF_VAR_admin_cidrs=$(admin_cidrs)
@@ -175,20 +175,27 @@ case $cmd in
     fi
     if cluster_exists; then
       kubeconfig
-      say "Removing the Argo CD app (and with it the shop and its ALB)"
-      # Otherwise Argo CD would recreate what the next steps delete.
-      kubectl -n argocd delete applications.argoproj.io "$PROJECT" --ignore-not-found --wait=true --timeout=5m || true
-      say "Removing load balancers and Karpenter nodes before the cluster goes"
-      kubectl delete ingress --all --all-namespaces --ignore-not-found --wait=true || true
-      kubectl get svc --all-namespaces -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' |
-        while read -r ns name; do [[ -n $ns ]] && kubectl -n "$ns" delete svc "$name" --wait=true; done || true
-      kubectl delete nodepools --all --ignore-not-found || true
-      for _ in $(seq 60); do
-        n=$(kubectl get nodes -l karpenter.sh/nodepool --no-headers 2>/dev/null | wc -l | tr -d ' ')
-        [[ $n == 0 ]] && break
-        echo "  waiting for $n Karpenter node(s) to drain..."
-        sleep 5
-      done
+      if kubectl --request-timeout=15s get --raw /version >/dev/null 2>&1; then
+        k="kubectl --request-timeout=30s"
+        say "Removing the Argo CD app (and with it the shop and its ALB)"
+        # Otherwise Argo CD would recreate what the next steps delete.
+        $k -n argocd delete applications.argoproj.io "$PROJECT" --ignore-not-found --wait=true --timeout=5m || true
+        say "Removing load balancers and Karpenter nodes before the cluster goes"
+        $k delete ingress --all --all-namespaces --ignore-not-found --wait=true || true
+        $k get svc --all-namespaces -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' 2>/dev/null |
+          while read -r ns name; do [[ -n $ns ]] && $k -n "$ns" delete svc "$name" --wait=true; done || true
+        $k delete nodepools --all --ignore-not-found || true
+        for _ in $(seq 60); do
+          n=$($k get nodes -l karpenter.sh/nodepool --no-headers 2>/dev/null | wc -l | tr -d ' ' || true)
+          [[ ${n:-0} == 0 ]] && break
+          echo "  waiting for $n Karpenter node(s) to drain..."
+          sleep 5
+        done
+      else
+        warn "Cannot reach the Kubernetes API from this network (firewall, or your IP changed)."
+        warn "Skipping in-cluster cleanup. If the shop was deployed, its load balancer or Karpenter"
+        warn "nodes may be left behind: 'make leftovers' at the end will list anything still running."
+      fi
     fi
     for (( i=${#STACKS[@]}-1; i>=0; i-- )); do
       s=${STACKS[$i]}

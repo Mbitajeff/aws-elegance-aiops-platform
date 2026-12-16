@@ -16,6 +16,8 @@ Visual version of this document: [Elegance Platform Blueprint](https://claude.ai
 
 ## 2. Services
 
+![Elegance service architecture](images/architecture-services.png)
+
 | Service | Owns | Responsibility |
 |---------|------|----------------|
 | `web` | nothing | Next.js storefront ([ADR-0009](adr/0009-nextjs-storefront.md)). Server-rendered, so no API is exposed to the browser; cart and session live in httpOnly cookies |

@@ -9,7 +9,7 @@
 
 Elegance is a fashion store with every price in Kenya shillings. The store is the workload; the subject is the platform around it: **building, shipping, securing, observing and operating a cloud-native system on AWS from start to finish**, ending with **Vazi**, an AI agent an on-call engineer can ask "is the cluster healthy?" or "why are there errors?".
 
-![Elegance architecture on AWS](docs/images/architecture.png)
+![Elegance platform on AWS: CI with GitHub Actions, GitOps with Argo CD, EKS across 3 Availability Zones, RDS, CloudFront and WAF](docs/images/architecture-platform.png)
 
 > **Status:** Phases 0 to 3 built. CI tests, scans, signs and publishes images with no stored keys; Argo CD deploys from Git; Kyverno admits only signed images; Terraform builds the whole AWS platform with one command. First AWS run on 16 December 2026: network, EKS, RDS and signed images in ECR verified ([evidence](#evidence-from-a-real-deployment)). Next: observability (Phase 4), then Vazi (Phase 5).
 
@@ -37,6 +37,12 @@ Elegance is a fashion store with every price in Kenya shillings. The store is th
 | ![Checkout](docs/images/storefront-checkout.jpg) | ![Confirmation](docs/images/storefront-confirmation.jpg) | <img src="docs/images/storefront-mobile.jpg" alt="Phone" width="180"> |
 
 Next.js storefront over six services: `catalog`, `cart`, `orders` (mock payments with failure dials), `users`, `notifications` and an `orders-worker` that delivers `order.placed` events through a transactional outbox. Products are drawn as illustrations; the brand and products are fictional.
+
+## Inside the store
+
+Seven workloads, four databases, one event. The browser only ever talks to the storefront; checkout writes the order and an `order.placed` event in one transaction, and a worker delivers it.
+
+![Elegance services: storefront, catalog, cart, orders, orders-worker, users and notifications, each with its own PostgreSQL database](docs/images/architecture-services.png)
 
 ## Evidence from a real deployment
 

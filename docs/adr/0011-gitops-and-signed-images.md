@@ -20,7 +20,7 @@ flowchart LR
     KY -->|no| DENY["Rejected"]
 ```
 
-* **No stored keys.** GitHub Actions assumes `elegance-github-ci` through OIDC; only workflows on `main` of this repository can, and the role can only push to the six Elegance repositories.
+* **No stored keys.** GitHub Actions assumes `elegance-github-ci` through OIDC; only workflows on `main` of this repository can, and the role can only push to the six Elegance repositories. The trust policy matches GitHub's immutable subject (`repo:OWNER@OWNER_ID/REPO@REPO_ID:...`, the default for repositories created after July 2026), so a re-created repository with the same name cannot assume the role.
 * **Keyless signing.** Each pushed image is signed with cosign using the workflow's GitHub identity (Sigstore), and an SPDX SBOM is attached as a signed attestation.
 * **Deploy by pull request.** CI opens a pull request that changes image tags in `deploy/k8s/overlays/eks`. Merging it is the deployment: an approved, reviewable change in Git history.
 * **Argo CD** follows `main`, prunes what was removed and reverts hand edits (self-heal).

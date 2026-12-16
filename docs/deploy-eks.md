@@ -79,6 +79,8 @@ make down          # CloudFront, Argo CD app and ALB, Karpenter nodes, then ever
 
 | Symptom | Likely cause | Check |
 |---------|--------------|-------|
+| CI: "Not authorized to perform sts:AssumeRoleWithWebIdentity" | The role's trust policy does not match the token's `sub` claim | `gh api /repos/OWNER/REPO/actions/oidc/customization/sub`, then set `github_oidc_subject_prefix` in `infra/bootstrap` and re-run `make bootstrap` |
+| CI: publish steps skipped | `AWS_ROLE_ARN` saved as a secret instead of a variable | Settings, Secrets and variables, Actions, **Variables** tab |
 | Pods `ImagePullBackOff` with tag `unpublished` | Step 3 not merged yet | `deploy/k8s/overlays/eks/kustomization.yaml` on main |
 | Pods rejected: "not signed by Elegance CI" | Image pushed by hand, or not from `main` | Kyverno did its job; publish through CI |
 | `ExternalSecret` not ready | Secrets Manager or KMS permission | `kubectl -n elegance describe externalsecret catalog-secrets` |

@@ -1,11 +1,12 @@
-# Network for Elegance in Cape Town: three Availability Zones, private
+# Network for Elegance in N. Virginia: three Availability Zones, private
 # subnets for pods, public subnets only for load balancers, isolated
 # subnets for the EKS control plane and the database.
 
 data "aws_availability_zones" "available" {
-  # af-south-1 also lists the Lagos Local Zone (af-south-1-los-1a), and will
-  # list Nairobi (af-south-1-nbo-1a) when it opens. Keep only the three real
-  # Availability Zones here; Local Zones are added on purpose, never by accident.
+  # us-east-1 also lists many Local Zones (us-east-1-bos-1a, ...). Keep only
+  # real Availability Zones; Local Zones are added on purpose, never by accident.
+  exclude_zone_ids = var.exclude_zone_ids
+
   filter {
     name   = "opt-in-status"
     values = ["opt-in-not-required"]

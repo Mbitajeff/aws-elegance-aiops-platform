@@ -1,7 +1,7 @@
 variable "region" {
   description = "Workload Region."
   type        = string
-  default     = "af-south-1"
+  default     = "us-east-1"
 }
 
 variable "project" {

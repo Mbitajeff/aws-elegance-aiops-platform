@@ -1,5 +1,5 @@
 # Data layer: one PostgreSQL instance in the isolated database subnets,
-# encrypted with a customer managed KMS key that lives in Cape Town.
+# encrypted with a customer managed KMS key in the workload Region.
 # Each service gets its own database and login inside it (created at deploy
 # time, Phase 3), so no service can read another's data.
 
@@ -40,8 +40,8 @@ locals {
 }
 
 # ---------------------------------------------------------------------------
-# KMS key for shopper data. Created in af-south-1 and never replicated, so
-# the data it protects can only be read in this Region (Kenya DPA, ADR-0010).
+# KMS key for shopper data. Single-Region (never replicated), so the data it
+# protects can only be read in this Region (ADR-0013).
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "data_key" {

@@ -1,4 +1,4 @@
-# Application secrets, generated once and kept in Secrets Manager in Cape Town,
+# Application secrets, generated once and kept in Secrets Manager in the Region,
 # encrypted with the data key. External Secrets copies them into Kubernetes
 # Secrets named <service>-secrets, the names the deployments already use.
 

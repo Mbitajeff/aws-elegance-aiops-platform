@@ -1,7 +1,7 @@
 variable "region" {
-  description = "Workload Region. Shopper data stays here, in Africa."
+  description = "Workload Region. N. Virginia: the cheapest AWS Region, with every service Elegance uses (AgentCore included)."
   type        = string
-  default     = "af-south-1"
+  default     = "us-east-1"
 }
 
 variable "project" {

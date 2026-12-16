@@ -1,6 +1,6 @@
 # The shop's front door: CloudFront serves shoppers from the Nairobi edge,
 # WAF filters bad traffic there, and only CloudFront can reach the ALB in
-# Cape Town (security group from 40-platform).
+# N. Virginia (security group from 40-platform).
 #
 # Apply after Argo CD has created the storefront Ingress (its ALB is looked
 # up by the tags the AWS Load Balancer Controller gives it): `make edge`.
@@ -190,7 +190,7 @@ resource "aws_cloudfront_distribution" "storefront" {
   }
 
   # Fingerprinted JavaScript, CSS and fonts: cached at the Nairobi edge, so
-  # repeat visits on slow mobile data skip the trip to Cape Town.
+  # repeat visits on slow mobile data skip the trip to N. Virginia.
   ordered_cache_behavior {
     path_pattern               = "/_next/static/*"
     target_origin_id           = "storefront-alb"

@@ -21,7 +21,7 @@ provider "aws" {
 }
 
 # CloudFront is global, and a WAF web ACL for CloudFront must be created in
-# us-east-1. No shopper data is stored there.
+# us-east-1 (the workload Region here too).
 provider "aws" {
   alias  = "virginia"
   region = "us-east-1"

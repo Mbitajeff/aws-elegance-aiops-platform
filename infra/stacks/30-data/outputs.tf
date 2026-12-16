@@ -14,7 +14,7 @@ output "secret_names" {
 }
 
 output "data_kms_key_arn" {
-  description = "KMS key for shopper data, in af-south-1 only."
+  description = "KMS key for shopper data, single-Region."
   value       = aws_kms_key.data.arn
 }
 

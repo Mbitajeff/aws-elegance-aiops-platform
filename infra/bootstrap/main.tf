@@ -148,7 +148,7 @@ resource "aws_ebs_encryption_by_default" "this" {
 }
 
 # ---------------------------------------------------------------------------
-# Container images: one private repository per service, kept in Cape Town.
+# Container images: one private repository per service, in the workload Region.
 # ---------------------------------------------------------------------------
 
 resource "aws_ecr_repository" "service" {

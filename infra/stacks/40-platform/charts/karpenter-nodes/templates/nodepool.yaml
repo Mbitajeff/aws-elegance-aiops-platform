@@ -17,7 +17,7 @@ spec:
         - key: kubernetes.io/arch
           operator: In
           values: ["amd64"]
-        # General purpose, compute and burstable families sold in Cape Town.
+        # General purpose, compute and burstable families.
         - key: karpenter.k8s.aws/instance-category
           operator: In
           values: ["c", "m", "t"]

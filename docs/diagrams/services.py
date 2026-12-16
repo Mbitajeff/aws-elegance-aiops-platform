@@ -1,14 +1,29 @@
-from lib import *
+from pathlib import Path
+
+from lib import INK, LINE, MUTED, C, Svg, i_db, icon
 
 s = Svg(1600, 900)
 
 # title
 s.text(800, 46, "ELEGANCE", 34, INK, 800, "middle", spacing=3)
-s.text(800, 76, "service architecture · namespace elegance on EKS · HTTP inside the cluster · events through an outbox",
-       15, MUTED, 400, "middle")
-for x, t in [(40, "CLIENT"), (205, "EDGE · NAIROBI"), (530, "STOREFRONT"), (960, "SERVICES"), (1360, "DATA · RDS POSTGRESQL")]:
+s.text(
+    800,
+    76,
+    "service architecture · namespace elegance on EKS · HTTP inside the cluster · events through an outbox",
+    15,
+    MUTED,
+    400,
+    "middle",
+)
+for x, t in [
+    (40, "CLIENT"),
+    (205, "EDGE · NAIROBI"),
+    (530, "STOREFRONT"),
+    (960, "SERVICES"),
+    (1360, "DATA · RDS POSTGRESQL"),
+]:
     s.text(x, 118, t, 12.5, MUTED, 600, spacing=3)
-s.add(f'<path d="M30,130 H1570" stroke="#1e2638" stroke-width="1"/>')
+s.add('<path d="M30,130 H1570" stroke="#1e2638" stroke-width="1"/>')
 
 # client
 icon(s, "person", 70, 395, 44, INK)
@@ -39,26 +54,42 @@ s.chip(wx + 16, wy + 16, "STOREFRONT", C["web"], "monitor")
 icon(s, "monitor", wx + 150, wy + 135, 58, INK)
 s.text(wx + 150, wy + 200, "web", 22, INK, 700, "middle")
 s.text(wx + 150, wy + 224, ":8080 · Next.js · server-rendered · no DB", 13, MUTED, 400, "middle")
-s.text(wx + 150, wy + 258, "home · shop · product · bag · checkout · account", 12, "#93c5fd", 500, "middle", italic=True)
+s.text(
+    wx + 150, wy + 258, "home · shop · product · bag · checkout · account", 12, "#93c5fd", 500, "middle", italic=True
+)
 s.arrow([(ex + ew, ey + 240), (446, ey + 240), (446, wy + 135), (wx + 106, wy + 135)])
 s.label(446, wy + 108, "path /", INK, 13.5)
 
 # note
 nx, ny = 470, 580
-s.add(f'<rect x="{nx}" y="{ny}" width="300" height="196" rx="12" fill="#0f1627" stroke="#2a3550" stroke-dasharray="5 5"/>')
+s.add(
+    f'<rect x="{nx}" y="{ny}" width="300" height="196" rx="12" fill="#0f1627" stroke="#2a3550" stroke-dasharray="5 5"/>'
+)
 s.add(f'<rect x="{nx}" y="{ny}" width="4" height="196" fill="{C["worker"]}"/>')
 s.text(nx + 22, ny + 32, "The browser never calls the APIs.", 15, INK, 700)
-for i, line in enumerate(["Pages and server actions run in the web",
-                          "pod, which calls the services over the",
-                          "cluster network. Bag and session live in",
-                          "httpOnly cookies, so no token reaches",
-                          "page scripts. Only / is public."]):
+for i, line in enumerate(
+    [
+        "Pages and server actions run in the web",
+        "pod, which calls the services over the",
+        "cluster network. Bag and session live in",
+        "httpOnly cookies, so no token reaches",
+        "page scripts. Only / is public.",
+    ]
+):
     s.text(nx + 22, ny + 62 + i * 23, line, 13.5, "#c3cbdb")
 
 # services
 sx, sw_, sh = 960, 335, 88
 svc = [
-    ("catalog", "CATALOG", "cube", "catalog", ":8080 · products, sizes, stock in KSh", "GET /api/catalog/*", "catalog_db"),
+    (
+        "catalog",
+        "CATALOG",
+        "cube",
+        "catalog",
+        ":8080 · products, sizes, stock in KSh",
+        "GET /api/catalog/*",
+        "catalog_db",
+    ),
     ("cart", "CART", "bag", "cart", ":8080 · bag, free delivery from KSh 10,000", "/api/cart/*", "cart_db"),
     ("orders", "ORDERS", "list", "orders", ":8080 · checkout, mock payment", "POST /api/orders", "orders_db"),
     ("worker", "ORDERS-WORKER", "relay", "orders-worker", "outbox relay · sends order.placed", None, None),
@@ -68,7 +99,7 @@ svc = [
 ys = [150, 262, 374, 486, 598, 710]
 bus_x = 805
 s.badge(bus_x - 22, wy + 112, 2, "#2dd4bf")
-for (key, chipname, ic, name, sub, path, db), y in zip(svc, ys):
+for (key, chipname, ic, name, sub, _path, _db), y in zip(svc, ys, strict=True):
     col = C[key]
     s.card(sx, y, sw_, sh, col, 0.08, sw=2)
     s.chip(sx + 14, y + 12, chipname, col, None)
@@ -78,8 +109,8 @@ for (key, chipname, ic, name, sub, path, db), y in zip(svc, ys):
 
 # bus from web to services (server-side calls)
 s.arrow([(wx + ww, wy + 135), (bus_x, wy + 135)], head=False)
-s.add(f'<path d="M{bus_x},{ys[0]+44} V{ys[4]+44}" stroke="{LINE}" stroke-width="2.2" fill="none"/>')
-for (key, _, _, _, _, path, _), y in zip(svc, ys):
+s.add(f'<path d="M{bus_x},{ys[0] + 44} V{ys[4] + 44}" stroke="{LINE}" stroke-width="2.2" fill="none"/>')
+for (key, _, _, _, _, path, _), y in zip(svc, ys, strict=True):
     if key in ("worker", "notify"):
         continue
     s.arrow([(bus_x, y + 44), (sx - 4, y + 44)])
@@ -119,14 +150,20 @@ s.arrow([(sx + 240, ys[2]), (sx + 240, ys[1] + sh + 2)], color=MUTED, dash=True)
 s.label(sx + 228, ys[2] - 6, "read bag · re-quote", MUTED, 11, 600, bg=False, anchor="end")
 
 # footer
-s.add(f'<path d="M30,818 H1570" stroke="#1e2638" stroke-width="1"/>')
-foot = ["catalog_db · cart_db · orders_db · users_db: separate PostgreSQL databases on one RDS instance; the db-init job creates one login each",
-        "Settings: Secrets Manager elegance/<service> → External Secrets → <service>-secrets · order and event delivery is idempotent (inbox table)"]
+s.add('<path d="M30,818 H1570" stroke="#1e2638" stroke-width="1"/>')
+foot = [
+    "catalog_db · cart_db · orders_db · users_db: separate PostgreSQL databases on one RDS instance; the db-init job creates one login each",
+    "Settings: Secrets Manager elegance/<service> → External Secrets → <service>-secrets · order and event delivery is idempotent (inbox table)",
+]
 for i, f in enumerate(foot):
     s.text(40, 846 + i * 24, "•  " + f, 13, "#aab4c6")
-s.badge(1196, 841, 1, "#60a5fa"); s.text(1214, 846, "shopper → CloudFront → ALB → web", 12.5, "#aab4c6")
-s.badge(1196, 865, 2, "#2dd4bf"); s.text(1214, 870, "web → services (server-side)", 12.5, "#aab4c6")
-s.add(f'<path d="M1440,841 h36" stroke="{LINE}" stroke-width="2"/>'); s.text(1482, 846, "request", 12.5, "#aab4c6")
-s.add(f'<path d="M1440,865 h36" stroke="{C["worker"]}" stroke-width="2" stroke-dasharray="6 5"/>'); s.text(1482, 870, "event / internal", 12.5, "#aab4c6")
+s.badge(1196, 841, 1, "#60a5fa")
+s.text(1214, 846, "shopper → CloudFront → ALB → web", 12.5, "#aab4c6")
+s.badge(1196, 865, 2, "#2dd4bf")
+s.text(1214, 870, "web → services (server-side)", 12.5, "#aab4c6")
+s.add(f'<path d="M1440,841 h36" stroke="{LINE}" stroke-width="2"/>')
+s.text(1482, 846, "request", 12.5, "#aab4c6")
+s.add(f'<path d="M1440,865 h36" stroke="{C["worker"]}" stroke-width="2" stroke-dasharray="6 5"/>')
+s.text(1482, 870, "event / internal", 12.5, "#aab4c6")
 
-open(__import__('pathlib').Path(__file__).with_name("services.svg"), "w").write(s.render())
+Path(__file__).with_name("services.svg").write_text(s.render())

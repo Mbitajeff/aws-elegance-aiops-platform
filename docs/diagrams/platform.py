@@ -1,4 +1,6 @@
-from lib import *
+from pathlib import Path
+
+from lib import INK, LINE, MUTED, C, Svg, i_db, icon
 
 W, H = 1600, 1000
 s = Svg(W, H)
@@ -6,7 +8,9 @@ s = Svg(W, H)
 
 def tile(x, y, w, h, ic, title, sub=None, col=INK, border="#2b3550", fill="#111a2e", dash=False, tsize=14):
     d = ' stroke-dasharray="6 5"' if dash else ""
-    s.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{border}" stroke-width="1.3"{d}/>')
+    s.add(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{border}" stroke-width="1.3"{d}/>'
+    )
     if ic:
         icon(s, ic, x + 20, y + h / 2, 22, col)
         tx = x + 40
@@ -30,7 +34,7 @@ def group(x, y, w, h, color, title, ic=None, dash=False, fill=0.05, glow=False):
     s.card(x, y, w, h, color, fill, glow=glow, dash=dash, r=12, sw=1.8)
     tx = x + 14
     if ic:
-        s.add(f'<rect x="{x+10}" y="{y+10}" width="24" height="24" rx="5" fill="{color}" fill-opacity="0.18"/>')
+        s.add(f'<rect x="{x + 10}" y="{y + 10}" width="24" height="24" rx="5" fill="{color}" fill-opacity="0.18"/>')
         icon(s, ic, x + 22, y + 22, 16, color)
         tx = x + 42
     s.text(tx, y + 28, title, 14.5, color, 700)
@@ -43,13 +47,18 @@ s.text(40, 114, "PLATFORM ON AWS", 16, "#9fb0c8", 700, spacing=3)
 
 # ---------------- CI lane ----------------
 group(300, 24, 920, 140, C["ci"], "Continuous Integration (GitHub Actions)", glow=True, fill=0.06)
-ci = [(360, "branch", "GitHub", "push to main"), (500, "gear", "Test + lint", "~120 tests, kind e2e"),
-      (640, "chart", "Detect changes", "paths filter"), (780, "box", "Build + Trivy", "fail on HIGH"),
-      (930, "lock", "Push + sign", "OIDC · cosign · SBOM"), (1100, "sync", "Deploy PR", "image tags")]
+ci = [
+    (360, "branch", "GitHub", "push to main"),
+    (500, "gear", "Test + lint", "~120 tests, kind e2e"),
+    (640, "chart", "Detect changes", "paths filter"),
+    (780, "box", "Build + Trivy", "fail on HIGH"),
+    (930, "lock", "Push + sign", "OIDC · cosign · SBOM"),
+    (1100, "sync", "Deploy PR", "image tags"),
+]
 for i, (x, ic, t, sub) in enumerate(ci):
     node(x, 90, ic, t, sub, "#93c5fd", 34, 13.5)
     if i:
-        s.arrow([(ci[i-1][0] + 34, 90), (x - 30, 90)])
+        s.arrow([(ci[i - 1][0] + 34, 90), (x - 30, 90)])
 group(1240, 24, 330, 140, C["cd"], "Continuous Delivery (GitOps)", glow=True, fill=0.06)
 node(1405, 90, "sync", "Argo CD", "syncs main · self-heals", "#fdba74", 36, 14)
 s.arrow([(1134, 90), (1364, 90)], color=C["cd"], dash=True)
@@ -108,26 +117,43 @@ tile(1056, 408, 174, 40, "shield", "Pod Security", None, INK, tsize=12.5)
 # namespace elegance
 s.add('<rect x="656" y="460" width="330" height="190" rx="9" fill="#0d1526" stroke="#3a4a6c"/>')
 s.text(668, 482, "elegance", 13.5, INK, 700)
-svcs = [("web", C["web"]), ("catalog", C["catalog"]), ("cart", C["cart"]), ("orders", C["orders"]),
-        ("orders-worker", C["worker"]), ("users", C["users"]), ("notifications", C["notify"])]
+svcs = [
+    ("web", C["web"]),
+    ("catalog", C["catalog"]),
+    ("cart", C["cart"]),
+    ("orders", C["orders"]),
+    ("orders-worker", C["worker"]),
+    ("users", C["users"]),
+    ("notifications", C["notify"]),
+]
 for i, (n, c) in enumerate(svcs):
     cx = 668 + (i % 2) * 156
     cy = 494 + (i // 2) * 38
     s.add(f'<rect x="{cx}" y="{cy}" width="148" height="30" rx="6" fill="#111a2e" stroke="{c}" stroke-opacity="0.7"/>')
-    s.add(f'<circle cx="{cx+14}" cy="{cy+15}" r="5" fill="{c}"/>')
+    s.add(f'<circle cx="{cx + 14}" cy="{cy + 15}" r="5" fill="{c}"/>')
     s.text(cx + 26, cy + 20, n, 12.5, INK, 500)
 
 # argocd + kyverno
 s.add('<rect x="998" y="460" width="232" height="86" rx="9" fill="#1d1410" stroke="#fb923c" stroke-opacity="0.7"/>')
-icon(s, "sync", 1030, 503, 30, "#fdba74"); s.text(1056, 498, "argocd", 13.5, INK, 700); s.text(1056, 516, "Application elegance", 11.5, MUTED)
+icon(s, "sync", 1030, 503, 30, "#fdba74")
+s.text(1056, 498, "argocd", 13.5, INK, 700)
+s.text(1056, 516, "Application elegance", 11.5, MUTED)
 s.add('<rect x="998" y="556" width="232" height="94" rx="9" fill="#14102a" stroke="#a855f7" stroke-opacity="0.7"/>')
-icon(s, "shield", 1030, 603, 30, "#d8b4fe"); s.text(1056, 598, "kyverno", 13.5, INK, 700); s.text(1056, 616, "signed images only", 11.5, MUTED)
+icon(s, "shield", 1030, 603, 30, "#d8b4fe")
+s.text(1056, 598, "kyverno", 13.5, INK, 700)
+s.text(1056, 616, "signed images only", 11.5, MUTED)
 
 # platform controllers
 s.add('<rect x="656" y="662" width="574" height="112" rx="9" fill="#0d1526" stroke="#3a4a6c"/>')
 s.text(668, 684, "platform controllers · Pod Identity", 13, INK, 700)
-for i, (ic, n) in enumerate([("key", "External Secrets ← Secrets Manager"), ("lb", "AWS Load Balancer Controller"),
-                             ("cube", "Karpenter ← SQS interruptions"), ("chart", "metrics-server")]):
+for i, (ic, n) in enumerate(
+    [
+        ("key", "External Secrets ← Secrets Manager"),
+        ("lb", "AWS Load Balancer Controller"),
+        ("cube", "Karpenter ← SQS interruptions"),
+        ("chart", "metrics-server"),
+    ]
+):
     cx = 668 + (i % 2) * 300
     cy = 712 + (i // 2) * 30
     icon(s, ic, cx + 9, cy - 4, 15, "#93c5fd")
@@ -156,17 +182,30 @@ s.arrow([(col_x + 196, 498), (442, 498)], color="#f472b6", dash=True)
 # ---------------- right column: observability, Vazi ----------------
 rx = 1290
 group(rx, 286, 262, 214, "#64748b", "Observability · Phase 4", "chart", dash=True, fill=0.03)
-for i, (n, sub) in enumerate([("Prometheus", "metrics · SLOs"), ("Grafana", "dashboards"),
-                              ("Jaeger", "traces (OTLP)"), ("CloudWatch Logs", "Fluent Bit")]):
+for i, (n, sub) in enumerate(
+    [
+        ("Prometheus", "metrics · SLOs"),
+        ("Grafana", "dashboards"),
+        ("Jaeger", "traces (OTLP)"),
+        ("CloudWatch Logs", "Fluent Bit"),
+    ]
+):
     s.text(rx + 20, 340 + i * 40, n, 13.5, INK, 600)
     s.text(rx + 20, 356 + i * 40, sub, 11, MUTED)
 s.arrow([(1244, 520), (rx - 4, 420)], color="#64748b", dash=True)
 s.label(1266, 492, "scrape", MUTED, 11, 600, bg=False)
 
 group(rx, 520, 262, 300, "#2dd4bf", "Vazi AIOps · Phase 5", "chip", dash=True, fill=0.03)
-for i, (n, sub) in enumerate([("Vazi UI", "engineer asks in chat"), ("AgentCore harness", "reasons with the model"),
-                              ("Bedrock model", "same Region"), ("AgentCore gateway", "MCP tools"),
-                              ("Tool Lambdas", "logs · metrics · health"), ("propose_fix", "opens a pull request")]):
+for i, (n, sub) in enumerate(
+    [
+        ("Vazi UI", "engineer asks in chat"),
+        ("AgentCore harness", "reasons with the model"),
+        ("Bedrock model", "same Region"),
+        ("AgentCore gateway", "MCP tools"),
+        ("Tool Lambdas", "logs · metrics · health"),
+        ("propose_fix", "opens a pull request"),
+    ]
+):
     s.text(rx + 20, 574 + i * 40, n, 13.5, INK, 600)
     s.text(rx + 20, 590 + i * 40, sub, 11, MUTED)
 s.arrow([(rx - 4, 680), (1244, 640)], color="#2dd4bf", dash=True)
@@ -176,4 +215,4 @@ group(rx, 840, 262, 100, "#e0b84a", "Guardrails", "bell", fill=0.06)
 s.text(rx + 20, 892, "budget alerts 50 / 80 / 100%", 12.5, INK)
 s.text(rx + 20, 914, "21:00 EAT 'still running' email", 12.5, INK)
 
-open(__import__('pathlib').Path(__file__).with_name("platform.svg"), "w").write(s.render())
+Path(__file__).with_name("platform.svg").write_text(s.render())

@@ -22,20 +22,20 @@ generatorOptions:
 # Updated by CI (deploy pull request). 000000000000 means "not published yet".
 images:
   - name: elegance/web
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/web
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/web
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f
   - name: elegance/catalog
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/catalog
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/catalog
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f
   - name: elegance/cart
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/cart
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/cart
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f
   - name: elegance/orders
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/orders
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/orders
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f
   - name: elegance/users
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/users
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/users
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f
   - name: elegance/notifications
-    newName: 000000000000.dkr.ecr.us-east-1.amazonaws.com/elegance/notifications
-    newTag: unpublished
+    newName: 992382477563.dkr.ecr.us-east-1.amazonaws.com/elegance/notifications
+    newTag: fdde06d6ba79935a1913e45cefd2cd45e7fd5e8f

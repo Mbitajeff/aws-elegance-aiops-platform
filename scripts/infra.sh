@@ -239,7 +239,7 @@ case $cmd in
     if [[ $found == 1 ]]; then
       die "something is still running: delete it, or run 'make down' again"
     fi
-    say "Nothing left running. (Bootstrap items stay: state bucket, ECR, alerts topic, budget; they cost nothing while idle.)"
+    say "Nothing left running. (Bootstrap items stay: state bucket, ECR, KMS key, alerts topic, budget; about 1 USD a month, mostly the KMS key.)"
     ;;
 
   kubeconfig)

@@ -1,6 +1,9 @@
 # GitHub Actions signs in to AWS with short-lived OIDC tokens: no access keys
 # are stored in GitHub. Only workflows on this repository's main branch can
 # assume the role, and the role can only push images to Elegance's ECR repos.
+#
+# The subject uses GitHub's immutable format (owner and repository IDs), so a
+# deleted, renamed or re-created repository with the same name cannot assume it.
 
 resource "aws_iam_openid_connect_provider" "github" {
   count = var.create_github_oidc_provider ? 1 : 0
@@ -38,14 +41,14 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${var.github_oidc_subject_prefix}:ref:refs/heads/main"]
     }
   }
 }
 
 resource "aws_iam_role" "github_ci" {
   name                 = "${var.project}-github-ci"
-  description          = "Pushes Elegance images from GitHub Actions (main branch only)"
+  description          = "Pushes Elegance images from ${var.github_repository} (main branch only)"
   assume_role_policy   = data.aws_iam_policy_document.github_assume.json
   max_session_duration = 3600
 }

@@ -44,6 +44,15 @@ variable "github_repository" {
   default     = "Mbitajeff/aws-elegance-aiops-platform"
 }
 
+# Repositories created after July 2026 get GitHub's immutable OIDC subject:
+# repo:OWNER@OWNER_ID/REPO@REPO_ID. Check yours with
+#   gh api /repos/OWNER/REPO/actions/oidc/customization/sub
+variable "github_oidc_subject_prefix" {
+  description = "Start of the OIDC sub claim GitHub issues for this repository (sub_claim_prefix)."
+  type        = string
+  default     = "repo:Mbitajeff@157045299/aws-elegance-aiops-platform@1497466304"
+}
+
 variable "create_github_oidc_provider" {
   description = "false if this AWS account already has the GitHub OIDC provider (an account can only have one)."
   type        = bool

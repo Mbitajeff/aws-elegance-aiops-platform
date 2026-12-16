@@ -1,6 +1,6 @@
 # ADR-0002: Workload in af-south-1 (Cape Town)
 
-**Status:** Accepted; refined by [ADR-0010](0010-kenya-first-regions.md), which records the December 2026 facts (AgentCore runs in Frankfurt).
+**Status:** Superseded by [ADR-0013](0013-region-us-east-1.md): the workload runs in us-east-1.
 
 ## Context
 Shoppers are in Kenya and there is no AWS region in East Africa. af-south-1 is the closest; it is an opt-in region and Bedrock or AgentCore coverage there may be limited.

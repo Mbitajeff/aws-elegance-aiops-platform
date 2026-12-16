@@ -1,6 +1,6 @@
 # ADR-0010: Kenya-first choices for Regions, data and schedules
 
-**Status:** Accepted (December 2026). Refines [ADR-0002](0002-region-af-south-1.md).
+**Status:** Region choice superseded by [ADR-0013](0013-region-us-east-1.md) (us-east-1). The edge, time-zone and budget decisions below still apply.
 
 ## Context
 Elegance is built and operated from Nairobi, and its imagined shoppers are in Kenya. As of December 2026:

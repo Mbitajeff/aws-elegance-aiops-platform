@@ -25,7 +25,7 @@ env:
   TERRAFORM_VERSION: "1.17.3"
   TFLINT_VERSION: "v0.66.0"
   TRIVY_IMAGE: "aquasec/trivy:0.76.2"
-  AWS_REGION: af-south-1
+  AWS_REGION: us-east-1
 
 jobs:
   python:

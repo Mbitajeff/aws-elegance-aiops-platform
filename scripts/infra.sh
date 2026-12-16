@@ -7,7 +7,7 @@ set -euo pipefail
 
 cmd=${1:-help}
 TF=${TF:-terraform}
-REGION=${AWS_REGION:-af-south-1}
+REGION=${AWS_REGION:-us-east-1}
 PROJECT=${PROJECT:-elegance}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STACKS=(10-network 20-cluster 30-data 40-platform)
@@ -21,7 +21,7 @@ need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1 (see docs/aws-
 account() { aws sts get-caller-identity --query Account --output text; }
 bucket() { echo "${PROJECT}-tfstate-$(account)-${REGION}"; }
 
-# Cape Town is an opt-in Region: it must be switched on once per account.
+# Opt-in Regions must be switched on once per account; us-east-1 is on by default.
 check_region() {
   local status
   status=$(aws account get-region-opt-status --region-name "$REGION" \

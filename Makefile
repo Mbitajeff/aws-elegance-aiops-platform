@@ -93,10 +93,10 @@ port-forward: ## Expose the storefront on http://localhost:8080 (Ctrl+C to stop)
 bootstrap: ## One-time AWS setup: state bucket, ECR, alerts, budget (ALERT_EMAIL=you@x.com [BUDGET_USD=25])
 	./scripts/infra.sh bootstrap
 
-plan: ## Show what `make up` would change in af-south-1
+plan: ## Show what `make up` would change in us-east-1
 	./scripts/infra.sh plan
 
-up: ## Build the platform on AWS in af-south-1 (network, EKS, RDS, platform, Argo CD); about 25 minutes
+up: ## Build the platform on AWS in us-east-1 (network, EKS, RDS, platform, Argo CD); about 25 minutes
 	./scripts/infra.sh up
 
 down: ## Destroy the platform and check nothing is left billing
@@ -108,7 +108,7 @@ edge: ## Put CloudFront + WAF in front of the storefront (after Argo CD has depl
 argocd: ## Open the Argo CD UI on http://localhost:8081 (prints the admin password)
 	./scripts/infra.sh argocd
 
-leftovers: ## List anything Elegance still has running in af-south-1
+leftovers: ## List anything Elegance still has running in us-east-1
 	./scripts/infra.sh leftovers
 
 kubeconfig: ## Point kubectl at the EKS cluster
